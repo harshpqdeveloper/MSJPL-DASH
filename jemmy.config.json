@@ -1,4 +1,6 @@
 {
   "_comment": "Folder the dashboard reads the latest Jemmy Excel export from. Set to an absolute path (e.g. D:\\JemmyData) to point at a folder outside this project, or leave as 'excel' to keep using the folder bundled with the project. You can also set this via the JEMMY_DATA_FOLDER environment variable instead, which takes priority over this file. Restart 'npm run dev' / 'npm run preview' after changing this.",
-  "dataFolder": "excel"
+  "dataFolder": "excel",
+  "_inventoryComment": "Folder holding the daily report folders (03.12.2026\\With Value\\DIA & LGD STOCK SUMMARY 03.12.2026.xlsx) for the Diamond & LGD Inventory page. The newest dated folder that contains that file is used. Update this when the year folder changes (e.g. DAILY REPORT 27-28). The INVENTORY_DATA_FOLDER environment variable takes priority. Restart 'npm run dev' / 'npm run preview' after changing it.",
+  "inventoryFolder": "\\\\192.168.2.20\\stk\\PRAMOD\\DAILY REPORT 26-27\\Auto_Report"
 }

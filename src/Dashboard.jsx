@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
+import React, { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback } from "react";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Cell, PieChart, Pie, Tooltip, CartesianGrid, LabelList } from "recharts";
 import logoSmall from "./assets/logo-small.png";
 import { C, GRAD_BLUE, GRAD_PURPLE, GRAD_GOLD, GRAD_SILVER, GRAD_PLAT, GRAD_SUCCESS, GLOBAL_CSS, REDUCED_MOTION } from "./theme.js";
@@ -11,6 +11,7 @@ import {
 import { loadUiSession, saveUiSession } from "./sessionPersistence.js";
 import { useSession } from "./auth/session.js";
 import FooterTrigger from "./analytics/FooterTrigger.jsx";
+import InventoryDashboard from "./inventory/InventoryDashboard.jsx";
 
 const METALS = ["Gold","Silver","Platinum","Other"];
 // Literal hex (not CSS-var strings) — these feed both plain style backgrounds and
@@ -278,11 +279,15 @@ function CustomerDetails({ name, lines, filterNote, onClose }) {
   );
 }
 
+// The first four scroll to a section of the production page. The inventory item is a
+// separate page: selecting it swaps the main content area (see `onInventory` below).
+const INVENTORY_KEY = "inventory";
 const NAV_SECTIONS = [
   { key: "overview", label: "Overview" },
   { key: "casting", label: "Casting Plan" },
   { key: "funnel", label: "Production Funnel" },
   { key: "partymix", label: "Party & Mix" },
+  { key: INVENTORY_KEY, label: "Diamond & LGD Inventory", icon: IconGem },
 ];
 
 export default function Dashboard({ rows: ROWS, meta, funnel, fileName, fileTime, onRefresh }) {
@@ -293,8 +298,13 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileName, fileTime
   const [savedUi] = useState(() => loadUiSession() || {});
 
   const [refreshing, setRefreshing] = useState(false);
+  // Inventory page: bumped by the refresh button so it re-checks its report too; the loaded
+  // report's date feeds the header.
+  const [invRefresh, setInvRefresh] = useState(0);
+  const [invReport, setInvReport] = useState(null);
   const handleRefresh = async () => {
     setRefreshing(true);
+    setInvRefresh((n) => n + 1);
     try { await onRefresh(); } finally { setRefreshing(false); }
   };
 
@@ -413,11 +423,30 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileName, fileTime
     saveUiSession({ party, cat, metal, sidebarCollapsed, activeSection });
   }, [party, cat, metal, sidebarCollapsed, activeSection]);
 
+  const onInventory = activeSection === INVENTORY_KEY;
+  // Section to scroll to once the production page has re-rendered (when coming back from inventory).
+  const pendingScrollRef = useRef(null);
+
   const goToSection = (key) => {
     setActiveSection(key);
-    sectionRefs[key]?.current?.scrollIntoView({ behavior: REDUCED_MOTION ? "auto" : "smooth", block: "start" });
+    if (key === INVENTORY_KEY) {
+      window.scrollTo({ top: 0, behavior: "auto" });
+    } else if (onInventory) {
+      // The production sections aren't mounted yet — scroll after they render.
+      pendingScrollRef.current = key;
+    } else {
+      sectionRefs[key]?.current?.scrollIntoView({ behavior: REDUCED_MOTION ? "auto" : "smooth", block: "start" });
+    }
     if (window.innerWidth < 768) setSidebarCollapsed(true);
   };
+
+  useLayoutEffect(() => {
+    const key = pendingScrollRef.current;
+    if (!key || onInventory) return;
+    pendingScrollRef.current = null;
+    sectionRefs[key]?.current?.scrollIntoView({ behavior: "auto", block: "start" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onInventory]);
 
   // On restore after a refresh, jump straight to whichever section was active before —
   // keeps the sidebar highlight and the visible content in sync. Runs once on mount only.
@@ -448,13 +477,16 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileName, fileTime
 
         <div style={{ flex:1, overflowY:"auto", overflowX:"hidden", padding:"0 10px" }}>
           {!sidebarCollapsed && <div className="sidebar-section-title">Navigate</div>}
-          {NAV_SECTIONS.map((s) => (
-            <div key={s.key} className={`sidebar-navitem${activeSection === s.key ? " active" : ""}`}
-              onClick={() => goToSection(s.key)} title={sidebarCollapsed ? s.label : undefined}>
-              <IconGrid width={16} height={16} style={{ flex:"none" }} />
-              {!sidebarCollapsed && <span>{s.label}</span>}
-            </div>
-          ))}
+          {NAV_SECTIONS.map((s) => {
+            const NavIcon = s.icon || IconGrid;
+            return (
+              <div key={s.key} className={`sidebar-navitem${activeSection === s.key ? " active" : ""}`}
+                onClick={() => goToSection(s.key)} title={sidebarCollapsed ? s.label : undefined}>
+                <NavIcon width={16} height={16} style={{ flex:"none" }} />
+                {!sidebarCollapsed && <span>{s.label}</span>}
+              </div>
+            );
+          })}
 
           {!sidebarCollapsed && <div className="sidebar-section-title">Data</div>}
           <div style={{ padding: sidebarCollapsed ? "0" : "0 14px" }}>
@@ -487,9 +519,16 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileName, fileTime
               </button>
               <div style={{ minWidth:0, maxWidth:"100%" }}>
                 <h1 style={{ margin:0, fontFamily:"'Fraunces',serif", fontWeight:700, fontSize:"clamp(16px,4.5vw,21px)", color:C.text, letterSpacing:"-.01em", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
-                  Production &amp; Casting Dashboard
+                  {onInventory ? <>Diamond &amp; LGD Inventory</> : <>Production &amp; Casting Dashboard</>}
                 </h1>
-                {meta.asOf && (
+                {onInventory ? (
+                  <div style={{ fontSize:12, color:"var(--primary-dk)", fontWeight:700, marginTop:2, wordBreak:"break-word" }}>
+                    {invReport ? (<>
+                      Report as on {invReport.reportDate}
+                      {invReport.mtimeMs && <span style={{ fontWeight:600 }}> · {new Date(invReport.mtimeMs).toLocaleTimeString("en-IN", { hour:"numeric", minute:"2-digit" })}</span>}
+                    </>) : <>WIP &amp; advance export stone stock · weight (cts) · value ($)</>}
+                  </div>
+                ) : meta.asOf && (
                   <div style={{ fontSize:12, color:C.mut, marginTop:2, wordBreak:"break-word" }}>
                     <span style={{ color:"var(--primary-dk)", fontWeight:700 }}>Data as of {meta.asOf}</span>
                     {fileTime != null && (
@@ -536,6 +575,8 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileName, fileTime
         </header>
 
         <div style={{ padding:"22px clamp(14px,4vw,26px) 44px", maxWidth:"100%" }}>
+          {/* ---------- Diamond & LGD Inventory: its own page, independent of the production data ---------- */}
+          {onInventory ? <InventoryDashboard refreshToken={invRefresh} onReport={setInvReport} /> : (<>
           {/* ---------- Filters ---------- */}
           <div className="card animate-in" style={{ padding:"14px clamp(12px,4vw,18px)", marginBottom:20, borderRadius:18, display:"flex", flexWrap:"wrap", alignItems:"center", gap:16 }}>
             <div style={{ display:"flex", alignItems:"center", gap:9, minWidth:0, maxWidth:"100%" }}>
@@ -745,6 +786,7 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileName, fileTime
               </div>
             </Panel>
           </div>
+          </>)}
         </div>
 
         <footer style={{

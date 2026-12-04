@@ -108,3 +108,14 @@ export const IconSmartphone = (p) => (
 export const IconTablet = (p) => (
   <svg {...base} {...p}><rect x="4" y="2" width="16" height="20" rx="2" /><path d="M11 18h2" /></svg>
 );
+// Lab flask — used for LGD (lab-grown diamonds) on the inventory page.
+export const IconFlask = (p) => (
+  <svg {...base} {...p}><path d="M10 2v7.5a2 2 0 0 1-.2.9L4.7 20.6a1 1 0 0 0 .9 1.4h12.8a1 1 0 0 0 .9-1.4l-5.1-10.2a2 2 0 0 1-.2-.9V2" /><path d="M8.5 2h7" /><path d="M7 16h10" /></svg>
+);
+// Plane taking off — used for advance export stock on the inventory page.
+export const IconPlane = (p) => (
+  <svg {...base} {...p}><path d="M2 22h20" /><path d="M6.4 17.4 4 17l-2-4 1.1-.6a2 2 0 0 1 1.8 0l.2.1a2 2 0 0 0 1.8 0L8 12 5 6l.9-.5a2 2 0 0 1 2.1.2l4 3a2 2 0 0 0 2.1.2l4.2-2.1a2.4 2.4 0 0 1 1.7-.2L21 7a1.4 1.4 0 0 1 .9 2l-.4.8a2.4 2.4 0 0 1-1.1 1.1L7.6 17.2a2 2 0 0 1-1.2.2Z" /></svg>
+);
+export const IconInfo = (p) => (
+  <svg {...base} {...p}><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></svg>
+);

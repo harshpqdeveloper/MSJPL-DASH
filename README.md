@@ -48,6 +48,26 @@ API (`/api/excel/*`) refuses requests without a valid session.
 
 ---
 
+## Diamond & LGD Inventory page
+
+The sidebar's **Diamond & LGD Inventory** page reads the nightly auto-report, separately from
+the production Excel above:
+
+- **Source:** the newest `DIA & LGD STOCK SUMMARY dd.mm.yyyy.xlsx` under
+  `\\192.168.2.20\stk\PRAMOD\DAILY REPORT 26-27\Auto_Report` (`<date>\With Value\`, including
+  day folders already moved into month folders such as `NOV 26`). Days whose folder has no
+  summary file are skipped. Change the location with `inventoryFolder` in `jemmy.config.json`
+  (or the `INVENTORY_DATA_FOLDER` env var) when the year folder changes, then restart the server.
+- **Figures:** the SUMMARY sheet's number cells are blank in the export, so they're rebuilt from
+  the report's detail sheets — WIP In Bag studded ← `Dia In bag` / `LGD In bag`, WIP Loose ←
+  `Dia Loose Stk` / `LGD Loose Stk` (weight = sum of **Weight**; value = **Weight × Rate**, since
+  the Value column is blank), Advance Export ← `Advance Export` sheet (`DiamondWt`/`DiamondCost`,
+  `LGDWt`/`LGDCost`, invoice rows only — its totals row is skipped), plus the **IUT Unit Stk** block.
+- The server that runs the dashboard (`npm run dev` / `npm run preview`) must be able to open that
+  network folder. Code: `lib/inventoryFile.js`, `vite-inventory-plugin.js`, `src/inventory/`.
+
+---
+
 ## Prerequisites (install once on the server PC)
 
 1. **Node.js LTS (v18 or newer)** — download from https://nodejs.org (Windows/Mac/Linux).
