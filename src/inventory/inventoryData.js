@@ -46,7 +46,7 @@ export const BUCKETS = [
 
 // The four headline cards: one per stone within each group.
 export const CARDS = [
-  { key: "diamondWip", label: "Diamond WIP", stone: "diamond", group: "wip", caption: "Bag studded + loose" },
+  { key: "diamondWip", label: "Diamond WIP 1", stone: "diamond", group: "wip", caption: "Bag studded + loose" },
   { key: "lgdWip", label: "LGD WIP", stone: "lgd", group: "wip", caption: "Bag studded + loose" },
   { key: "advanceExportDia", label: "Advance Export Dia", stone: "diamond", group: "advanceExport", caption: "Advance export stock" },
   { key: "advanceExportLgd", label: "Advance Export LGD", stone: "lgd", group: "advanceExport", caption: "Advance export stock" },
