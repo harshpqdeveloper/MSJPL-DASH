@@ -3,18 +3,22 @@
 // The daily "DIA & LGD STOCK SUMMARY dd.mm.yyyy.xlsx" lives on the office share
 // (\\192.168.2.20\...\Auto_Report), which the cloud can't reach. This program runs on an
 // office PC that can: it reads the newest report (same code as the office server, see
-// lib/inventoryFile.js) and uploads just the computed totals (a few KB of JSON, not the
-// Excel file) to Supabase Storage at <bucket>/inventory/latest.json. The Vercel site reads
-// them from there.
+// lib/inventoryFile.js) and uploads to the private Supabase bucket
+//   <bucket>/inventory/latest.json   the computed totals the Vercel page shows
+//   <bucket>/inventory/report.xlsx   the report file itself, for the "Download Excel" button
+// The Vercel site reads them from there.
 //
 //   npm run sync:inventory            keep running; uploads whenever a new report appears
 //   npm run sync:inventory -- --once  upload the newest report once, then exit
 //
 // Uses SUPABASE_URL + SUPABASE_SECRET_KEY from .env (same as the Excel Auto Sync).
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveInventoryDir, createInventoryLoader } from "../lib/inventoryFile.js";
-import { createSupabaseClient, supabaseBucket, toCloudPayload, INVENTORY_STORAGE_PATH } from "../lib/inventoryApi.js";
+import {
+  createSupabaseClient, supabaseBucket, toCloudPayload, INVENTORY_STORAGE_PATH, cloudFileObject, contentTypeFor,
+} from "../lib/inventoryApi.js";
 
 try { process.loadEnvFile(); } catch { /* env may already be set in the real environment */ }
 
@@ -56,13 +60,26 @@ async function syncOnce() {
     const sig = `${report.fileName}|${report.mtimeMs}`;
     if (sig === lastUploaded) return true;
 
-    const body = Buffer.from(JSON.stringify(toCloudPayload(report)));
+    // 1) The Excel file, for the Download button. If this fails the totals still go up.
+    let fileObject = cloudFileObject(report.fileName);
+    try {
+      const bytes = await fs.promises.readFile(report.filePath);
+      const { error } = await supabase.storage.from(bucket)
+        .upload(fileObject, bytes, { upsert: true, contentType: contentTypeFor(report.fileName), cacheControl: "10" });
+      if (error) throw new Error(error.message);
+    } catch (e) {
+      console.error(stamp(), `couldn't upload the Excel file (${e.message}); uploading the totals anyway.`);
+      fileObject = null;
+    }
+
+    // 2) The totals the page shows.
+    const body = Buffer.from(JSON.stringify(toCloudPayload(report, fileObject)));
     const { error } = await supabase.storage.from(bucket)
       .upload(INVENTORY_STORAGE_PATH, body, { upsert: true, contentType: "application/json", cacheControl: "10" });
     if (error) throw new Error(error.message);
 
-    lastUploaded = sig;
-    console.log(stamp(), `uploaded ${report.fileName} (report as on ${report.reportDate}) -> ${bucket}/${INVENTORY_STORAGE_PATH}. Vercel shows it within a minute.`);
+    lastUploaded = fileObject ? sig : null; // retry the file on the next check if it failed
+    console.log(stamp(), `uploaded ${report.fileName} (report as on ${report.reportDate})${fileObject ? " + Excel file" : ""} -> ${bucket}/inventory/. Vercel shows it within a minute.`);
     return true;
   } catch (e) {
     console.error(stamp(), "sync error:", e.message);

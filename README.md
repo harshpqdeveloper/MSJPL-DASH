@@ -66,12 +66,16 @@ the production Excel above:
 - **Office server** (`npm run dev` / `npm run preview`): reads the report straight from the share,
   so that PC must be able to open the network folder.
 - **Vercel site**: the cloud can't reach the office share, so run **`start-inventory-sync.bat`**
-  (`npm run sync:inventory`) on an office PC and leave it open. It uploads only the computed totals
-  (small JSON, not the Excel file) to Supabase Storage at `<bucket>/inventory/latest.json` whenever a
-  new report appears; the Vercel page reads them from there. Uses the same `SUPABASE_URL` /
-  `SUPABASE_SECRET_KEY` from `.env` as the Excel Auto Sync. `npm run sync:inventory -- --once` uploads once.
-- Code: `lib/inventoryFile.js` (find + parse), `lib/inventoryApi.js` (endpoint + cloud copy),
-  `vite-inventory-plugin.js`, `api/inventory/summary.js`, `scripts/sync-inventory.mjs`, `src/inventory/`.
+  (`npm run sync:inventory`) on an office PC and leave it open. Whenever a new report appears it
+  uploads the computed totals (`<bucket>/inventory/latest.json`) and the report file itself
+  (`<bucket>/inventory/report.xlsx`, for the download button) to the private Supabase bucket; the
+  Vercel page reads them from there. Uses the same `SUPABASE_URL` / `SUPABASE_SECRET_KEY` from `.env`
+  as the Excel Auto Sync. `npm run sync:inventory -- --once` uploads once.
+- **Download Excel** button (next to the report name): signed-in users get the report file —
+  straight from the share on the office server, or via a 60-second signed link on Vercel.
+- Code: `lib/inventoryFile.js` (find + parse), `lib/inventoryApi.js` (endpoints + cloud copy),
+  `vite-inventory-plugin.js`, `api/inventory/summary.js`, `api/inventory/file.js`,
+  `scripts/sync-inventory.mjs`, `src/inventory/`.
 
 ---
 

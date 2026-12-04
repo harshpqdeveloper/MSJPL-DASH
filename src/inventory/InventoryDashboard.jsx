@@ -5,7 +5,7 @@ import React, { useMemo, useEffect } from "react";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, LabelList } from "recharts";
 import { REDUCED_MOTION, SHADOW_MD } from "../theme.js";
 import { Panel, useCountUp, CH } from "../ui.jsx";
-import { IconGem, IconFlask, IconPlane, IconInfo, IconLayers, IconSpinner, IconFileWarning, IconCheckCircle, IconRefresh } from "../icons.jsx";
+import { IconGem, IconFlask, IconPlane, IconInfo, IconLayers, IconSpinner, IconFileWarning, IconCheckCircle, IconRefresh, IconDownload } from "../icons.jsx";
 import { STONES, buildInventoryModel } from "./inventoryData.js";
 import { fmtCts, fmtUsd, fmtCtsShort, fmtUsdShort, fmtCtsTick, fmtUsdTick, fmtShare, fmtCount } from "./inventoryFormat.js";
 import { useInventoryReport } from "./useInventoryReport.js";
@@ -177,6 +177,15 @@ function ReportSource({ report, warning }) {
         </div>
       </div>
       <span className="inv-chip" title="The report's Value column is blank, so each stone line is valued at its Weight × Rate">Value = Weight × Rate</span>
+      {report.fileAvailable ? (
+        <a className="btn btn-primary" href="/api/inventory/file" title={`Download ${report.fileName}`} style={{ textDecoration: "none" }}>
+          <IconDownload width={15} height={15} /> Download Excel
+        </a>
+      ) : (
+        <button type="button" className="btn btn-ghost" disabled title="The Excel file becomes available after the next sync from the office PC">
+          <IconDownload width={15} height={15} /> Download Excel
+        </button>
+      )}
       {warning && <div className="inv-warn">{warning}</div>}
     </div>
   );
