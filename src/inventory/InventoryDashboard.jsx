@@ -241,40 +241,6 @@ function StockTable({ title, stone, rows, total, lineWord, showLines, delay }) {
   );
 }
 
-// IUT unit stock for one stone: Unit Code · Unit Name · Weight (Cts), with a total row.
-function IutTable({ stone, rows, total, delay }) {
-  return (
-    <Panel title={<StoneTitle stone={stone} text={`IUT Unit Stock – ${stone.label}`} />} hint="weight in carats, per unit" delay={delay}>
-      <div className="table-wrap">
-        <div className="table-scroll">
-          <table className="inv-table">
-            <thead>
-              <tr>
-                <th scope="col" style={{ textAlign: "left" }}>Unit Code</th>
-                <th scope="col" style={{ textAlign: "left" }}>Unit Name</th>
-                <th scope="col" className="inv-num">Weight (Cts)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.code} className="hoverable">
-                  <th scope="row">{r.code}</th>
-                  <td>{r.name || "—"}</td>
-                  <td className="inv-num">{fmtCts(r.weight)}</td>
-                </tr>
-              ))}
-              <tr className="inv-total">
-                <th scope="row" colSpan={2}>Total</th>
-                <td className="inv-num">{fmtCts(total)}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </Panel>
-  );
-}
-
 function SeriesLegend() {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
@@ -438,17 +404,6 @@ export default function InventoryDashboard({ data, refreshToken = 0, onReport })
           </div>
         </section>
       ))}
-
-      {model.iut.hasUnits && (
-        <section className="inv-section" aria-label="IUT unit stock">
-          <SectionHeading title="IUT Unit Stock" hint="stone weight lying with IUT units, from the report's IUT Unit Stk block · not included in the totals below" />
-          <div className="inv-grid2">
-            {STONES.map((s, i) => (
-              <IutTable key={s.key} stone={s} rows={model.iut.byStone[s.key].rows} total={model.iut.byStone[s.key].total} delay={150 + i * 20} />
-            ))}
-          </div>
-        </section>
-      )}
 
       <section className="inv-section" aria-label="Diamond vs LGD comparison">
         <SectionHeading title="Diamond vs LGD" hint="weight and value compared by stock category" />

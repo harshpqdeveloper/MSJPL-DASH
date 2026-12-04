@@ -12,7 +12,6 @@
 //       advanceExport: { weight, value, lines },
 //     },
 //     lgd: { ...same three buckets... },
-//     iut: [{ code, name, diamond, lgd }],          // IUT unit stock, weight in cts
 //   }
 //
 // In the app it comes from the daily "DIA & LGD STOCK SUMMARY" report, read on the server
@@ -67,7 +66,6 @@ export const SAMPLE_INVENTORY = {
     wipLoose: { weight: 0, value: 0 },
     advanceExport: { weight: 0, value: 0 },
   },
-  iut: [],
 };
 // ---------------------------------------------------------------------------
 
@@ -95,9 +93,6 @@ export function normalizeInventory(raw) {
       out[s.key][b.key] = { weight: toAmount(cell.weight), value: toAmount(cell.value), lines: toAmount(cell.lines) };
     });
   });
-  out.iut = (Array.isArray(src.iut) ? src.iut : []).map((u) => ({
-    code: String(u.code ?? ""), name: String(u.name ?? ""), diamond: toAmount(u.diamond), lgd: toAmount(u.lgd),
-  }));
   return out;
 }
 
@@ -134,13 +129,6 @@ export function buildInventoryModel(raw) {
   });
   const grandTotalValue = STONES.reduce((acc, s) => acc + totals[s.key].value, 0);
 
-  // IUT unit stock — weight only, per stone, listed separately from the totals above.
-  const iut = {};
-  STONES.forEach((s) => {
-    const rows = inv.iut.map((u) => ({ code: u.code, name: u.name, weight: u[s.key] }));
-    iut[s.key] = { rows, total: sum(rows, "weight") };
-  });
-
   const isEmpty = STONES.every((s) => BUCKETS.every((b) => !inv[s.key][b.key].weight && !inv[s.key][b.key].value));
 
   return {
@@ -152,6 +140,5 @@ export function buildInventoryModel(raw) {
     sections,
     charts: { weight: chartRows("weight"), value: chartRows("value") },
     summary: { totals, grandTotalValue },
-    iut: { hasUnits: inv.iut.length > 0, byStone: iut },
   };
 }

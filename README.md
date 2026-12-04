@@ -62,7 +62,7 @@ the production Excel above:
   the report's detail sheets — WIP In Bag studded ← `Dia In bag` / `LGD In bag`, WIP Loose ←
   `Dia Loose Stk` / `LGD Loose Stk` (weight = sum of **Weight**; value = **Weight × Rate**, since
   the Value column is blank), Advance Export ← `Advance Export` sheet (`DiamondWt`/`DiamondCost`,
-  `LGDWt`/`LGDCost`, invoice rows only — its totals row is skipped), plus the **IUT Unit Stk** block.
+  `LGDWt`/`LGDCost`, invoice rows only — its totals row is skipped).
 - **Office server** (`npm run dev` / `npm run preview`): reads the report straight from the share,
   so that PC must be able to open the network folder.
 - **Vercel site**: the cloud can't reach the office share, so run **`start-inventory-sync.bat`**
