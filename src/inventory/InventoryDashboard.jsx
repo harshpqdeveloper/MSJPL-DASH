@@ -171,7 +171,9 @@ function ReportSource({ report, warning }) {
       <div style={{ flex: 1, minWidth: 220 }}>
         <div className="inv-source-file">{report.fileName}</div>
         <div className="inv-source-meta">
-          Report as on {report.reportDate}{saved && <> · saved {saved}</>} · loaded automatically from the Auto_Report folder
+          Report as on {report.reportDate}{saved && <> · saved {saved}</>} · {report.syncedAt
+            ? <>synced from the office PC {new Date(report.syncedAt).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "numeric", minute: "2-digit" })}</>
+            : <>loaded automatically from the Auto_Report folder</>}
         </div>
       </div>
       <span className="inv-chip" title="The report's Value column is blank, so each stone line is valued at its Weight × Rate">Value = Weight × Rate</span>

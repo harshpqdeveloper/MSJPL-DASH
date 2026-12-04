@@ -1,10 +1,11 @@
 // Vite plugin: serves the Diamond & LGD Inventory figures from the daily
 // "DIA & LGD STOCK SUMMARY" report on the Auto_Report share (see lib/inventoryFile.js).
 // Runs inside `npm run dev` and `npm run preview`, alongside (and independent of) the
-// production Excel plugin.
+// production Excel plugin. On Vercel the same URL is api/inventory/summary.js.
 //
 //   GET /api/inventory/summary -> { found, reportDate, fileName, mtimeMs, data } | { found: false, error }
-import { resolveInventoryDir, createInventoryLoader, handleInventorySummary } from "./lib/inventoryFile.js";
+import { resolveInventoryDir, createInventoryLoader } from "./lib/inventoryFile.js";
+import { handleInventorySummary } from "./lib/inventoryApi.js";
 
 export function inventoryReportPlugin() {
   let load;

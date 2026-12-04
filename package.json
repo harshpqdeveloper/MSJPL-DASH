@@ -10,6 +10,7 @@
     "build": "vite build",
     "preview": "vite preview --host --port 8080",
     "sync": "node scripts/sync-excel.mjs",
+    "sync:inventory": "node scripts/sync-inventory.mjs",
     "db:migrate": "node scripts/migrate-analytics.mjs"
   },
   "dependencies": {

@@ -63,8 +63,15 @@ the production Excel above:
   `Dia Loose Stk` / `LGD Loose Stk` (weight = sum of **Weight**; value = **Weight × Rate**, since
   the Value column is blank), Advance Export ← `Advance Export` sheet (`DiamondWt`/`DiamondCost`,
   `LGDWt`/`LGDCost`, invoice rows only — its totals row is skipped), plus the **IUT Unit Stk** block.
-- The server that runs the dashboard (`npm run dev` / `npm run preview`) must be able to open that
-  network folder. Code: `lib/inventoryFile.js`, `vite-inventory-plugin.js`, `src/inventory/`.
+- **Office server** (`npm run dev` / `npm run preview`): reads the report straight from the share,
+  so that PC must be able to open the network folder.
+- **Vercel site**: the cloud can't reach the office share, so run **`start-inventory-sync.bat`**
+  (`npm run sync:inventory`) on an office PC and leave it open. It uploads only the computed totals
+  (small JSON, not the Excel file) to Supabase Storage at `<bucket>/inventory/latest.json` whenever a
+  new report appears; the Vercel page reads them from there. Uses the same `SUPABASE_URL` /
+  `SUPABASE_SECRET_KEY` from `.env` as the Excel Auto Sync. `npm run sync:inventory -- --once` uploads once.
+- Code: `lib/inventoryFile.js` (find + parse), `lib/inventoryApi.js` (endpoint + cloud copy),
+  `vite-inventory-plugin.js`, `api/inventory/summary.js`, `scripts/sync-inventory.mjs`, `src/inventory/`.
 
 ---
 
