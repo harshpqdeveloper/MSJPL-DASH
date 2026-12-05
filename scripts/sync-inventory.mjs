@@ -20,7 +20,10 @@ import {
   createSupabaseClient, supabaseBucket, toCloudPayload, INVENTORY_STORAGE_PATH, cloudFileObject, contentTypeFor,
 } from "../lib/inventoryApi.js";
 
-try { process.loadEnvFile(); } catch { /* env may already be set in the real environment */ }
+const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+// .env from the project folder, whatever folder this was started from (e.g. the scheduled task).
+try { process.loadEnvFile(path.join(projectRoot, ".env")); } catch { /* env may already be set in the real environment */ }
 
 const POLL_MS = Number(process.env.INVENTORY_SYNC_POLL_MS || 60_000);
 const ONCE = process.argv.includes("--once");
@@ -33,15 +36,27 @@ try {
   process.exit(1);
 }
 
-const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const reportDir = resolveInventoryDir(projectRoot);
 const bucket = supabaseBucket();
 const load = createInventoryLoader(reportDir);
 
-let lastUploaded = null; // "<file>|<mtime>" of the report last uploaded — skip identical re-uploads
-let busy = false;
+const stamp = () => new Date().toLocaleString("en-IN");
 
-const stamp = () => new Date().toLocaleTimeString();
+// "<file>|<mtime>" of the report the website already has (with its Excel file), or null.
+async function cloudSignature() {
+  try {
+    const { data, error } = await supabase.storage.from(bucket).download(INVENTORY_STORAGE_PATH);
+    if (error) return null;
+    const p = JSON.parse(await data.text());
+    return p.found && p.fileAvailable ? `${p.fileName}|${p.mtimeMs}` : null;
+  } catch {
+    return null;
+  }
+}
+
+// Start from what the website already shows, so a run with no new report uploads nothing.
+let lastUploaded = await cloudSignature();
+let busy = false;
 
 async function syncOnce() {
   if (busy) return false;
@@ -58,7 +73,10 @@ async function syncOnce() {
       return false;
     }
     const sig = `${report.fileName}|${report.mtimeMs}`;
-    if (sig === lastUploaded) return true;
+    if (sig === lastUploaded) {
+      if (ONCE) console.log(stamp(), `website already has ${report.fileName}; nothing to upload.`);
+      return true;
+    }
 
     // 1) The Excel file, for the Download button. If this fails the totals still go up.
     let fileObject = cloudFileObject(report.fileName);

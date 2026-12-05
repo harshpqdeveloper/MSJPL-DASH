@@ -4,6 +4,7 @@ dist
 *.log
 .vite
 .claude/scheduled_tasks.lock
+logs
 
 # Excel's own lock files (created while the file is open in Excel) — never commit these.
 excel/~$*.xlsx

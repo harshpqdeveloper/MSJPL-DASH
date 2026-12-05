@@ -43,7 +43,7 @@ const FUNNEL_MAPPING = [
   { name: "Finding Balance", codes: ["P1FNDBL"] },
   { name: "Pre Polish", codes: ["PPRPOL"] },
   { name: "Setting", codes: ["PSET","JSET","JSHDSET","PMSET-C","PMSET","PMSET-A","PMSET-B"] },
-  { name: "MSHDSET", codes: ["MSHDSET"] },
+  { name: "Diamond Availability-on hold", codes: ["MSHDSET"] },
   { name: "Polish", codes: ["PPOLCL-1","PPOLCL-2","PPOLCL-3","PPOLCL-4","PPOL","JPRPOL","JPOL","PPOLCL-5"] },
   { name: "Rhodium", codes: ["JRHD","PRHD","PRHD-A"] },
   { name: "Final QC", codes: ["PQC"] },
