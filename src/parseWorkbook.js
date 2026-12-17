@@ -15,10 +15,12 @@ import * as XLSX from "xlsx";
 // SheetJS/timezone bug that reads Excel dates one day early.
 // ---------------------------------------------------------------------------
 
-// Dashboard shows only order lines whose Prd Delv Dt falls in this year — the same
-// column already driving month buckets, due dates and the casting plan grouping
-// (see KPI_DOCUMENTATION.md). Change this single constant to show a different year.
-const TARGET_YEAR = 2026;
+// Dashboard shows order lines whose Prd Delv Dt falls in this year or any later year
+// (2026, 2027, …) — the same column already driving month buckets, due dates and the
+// casting plan grouping (see KPI_DOCUMENTATION.md). Lines due before this year are left
+// out. Change this single constant to move the starting year.
+const FROM_YEAR = 2026;
+const inShownYears = (d) => d != null && d.getFullYear() >= FROM_YEAR;
 
 const CAST_STAGES = ["SO","PMDR","PWAX-A","PWAX-B","PWAX","PWXST","PWBGD","PWBGD-LGD","PTRI"];
 
@@ -224,7 +226,7 @@ export function parseWorkbook(arrayBuffer) {
     linesAnyYear++;
 
     const dDate = col.delv >= 0 ? toDate(row[col.delv]) : null;
-    if (!dDate || dDate.getFullYear() !== TARGET_YEAR) continue; // outside the target year
+    if (!inShownYears(dDate)) continue; // no delivery date, or due before FROM_YEAR
 
     const karat = col.karat >= 0 ? norm(row[col.karat]) : "";
     const unitWt = col.unitWt >= 0 ? toNum(row[col.unitWt]) : 0;
@@ -270,20 +272,20 @@ export function parseWorkbook(arrayBuffer) {
 
   if (!rows.length) {
     if (linesAnyYear > 0) {
-      throw new Error(`No order lines found for ${TARGET_YEAR} (the file has ${linesAnyYear} lines, but none with a Prd Delv Dt in ${TARGET_YEAR}).`);
+      throw new Error(`No order lines found for ${FROM_YEAR} onwards (the file has ${linesAnyYear} lines, but none with a Prd Delv Dt in ${FROM_YEAR} or later).`);
     }
     throw new Error("No order lines found (no rows with an Order SrNo below the header).");
   }
 
   // Snapshot ("as of") date: BalDelvDays is measured from the date the report was pulled,
   // so  asOf = Prd Delv Dt - BalDelvDays.  Take the most common value across all lines
-  // within the target year (matches the rows actually shown on the dashboard).
+  // in the shown years (matches the rows actually shown on the dashboard).
   const tally = {};
   for (let r = hIdx + 1; r < aoa.length; r++) {
     const row = aoa[r] || [];
     if (!norm(col.srno >= 0 ? row[col.srno] : "")) continue;
     const dd = col.delv >= 0 ? toDate(row[col.delv]) : null;
-    if (!dd || dd.getFullYear() !== TARGET_YEAR) continue;
+    if (!inShownYears(dd)) continue;
     const bdv = col.balDays >= 0 ? row[col.balDays] : null;
     if (!dd || bdv == null || bdv === "") continue;
     const ref = new Date(dd.getFullYear(), dd.getMonth(), dd.getDate() - Math.round(toNum(bdv)));
@@ -295,7 +297,7 @@ export function parseWorkbook(arrayBuffer) {
 
   const meta = { sheetName, headerRow: hIdx + 1, totalLines: rows.length,
     castingStagesFound: castIdx.length, asOf, asOfLines: bestN, missing,
-    dateColumn: "Prd Delv Dt", targetYear: TARGET_YEAR,
+    dateColumn: "Prd Delv Dt", fromYear: FROM_YEAR,
     linesAnyYear, linesIgnored: linesAnyYear - rows.length };
   return { rows, meta, funnel };
 }

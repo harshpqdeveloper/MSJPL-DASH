@@ -64,8 +64,8 @@ export default function App() {
         `[Jemmy] Detected Excel file: ${metaJson.fileName}\n` +
         `[Jemmy] Total rows (with Order SrNo): ${parsed.meta.linesAnyYear}\n` +
         `[Jemmy] Date column used for year filter: ${parsed.meta.dateColumn}\n` +
-        `[Jemmy] ${parsed.meta.targetYear} rows: ${parsed.meta.totalLines}\n` +
-        `[Jemmy] Ignored non-${parsed.meta.targetYear} rows: ${parsed.meta.linesIgnored}`
+        `[Jemmy] ${parsed.meta.fromYear}+ rows: ${parsed.meta.totalLines}\n` +
+        `[Jemmy] Ignored rows (due before ${parsed.meta.fromYear} or no date): ${parsed.meta.linesIgnored}`
       );
 
       signatureRef.current = signature;
