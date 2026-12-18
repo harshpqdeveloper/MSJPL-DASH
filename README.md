@@ -79,10 +79,16 @@ the production Excel above:
   the download button) to the private Supabase bucket; the Vercel page reads them from there. Uses the
   same `SUPABASE_URL` / `SUPABASE_SECRET_KEY` from `.env` as the Excel Auto Sync.
   `npm run sync:inventory -- --once` checks and uploads once.
+- **Password:** on top of the normal login, this page asks for one shared password — the
+  `INVENTORY_PASSWORD` env var (`.env` on the office server, **and** Vercel → Settings →
+  Environment Variables for the website). It is checked on the server: until it's entered, the
+  page's data and Excel download are refused. Entering it unlocks the page for that user for
+  12 hours, until they log out, or until they press **Lock**; changing `INVENTORY_PASSWORD` locks
+  everyone out. If it isn't set, the page stays locked. Code: `lib/inventoryLock.js`.
 - **Download Excel** button (next to the report name): signed-in users get the report file —
   straight from the share on the office server, or via a 60-second signed link on Vercel.
 - Code: `lib/inventoryFile.js` (find + parse), `lib/inventoryApi.js` (endpoints + cloud copy),
-  `vite-inventory-plugin.js`, `api/inventory/summary.js`, `api/inventory/file.js`,
+  `vite-inventory-plugin.js`, `api/inventory/[action].js`, `lib/inventoryLock.js`,
   `scripts/sync-inventory.mjs`, `src/inventory/`.
 
 ---

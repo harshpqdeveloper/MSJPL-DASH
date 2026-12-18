@@ -1,11 +1,11 @@
 // Diamond & LGD Inventory page — presentation only.
 // All figures come from buildInventoryModel() in ./inventoryData.js; this file never
 // computes a total or holds a number of its own.
-import React, { useMemo, useEffect } from "react";
+import React, { useMemo, useEffect, useState } from "react";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, LabelList } from "recharts";
 import { REDUCED_MOTION, SHADOW_MD } from "../theme.js";
 import { Panel, useCountUp, CH } from "../ui.jsx";
-import { IconGem, IconFlask, IconPlane, IconInfo, IconLayers, IconSpinner, IconFileWarning, IconCheckCircle, IconRefresh, IconDownload } from "../icons.jsx";
+import { IconGem, IconFlask, IconPlane, IconInfo, IconLayers, IconSpinner, IconFileWarning, IconCheckCircle, IconRefresh, IconDownload, IconLock } from "../icons.jsx";
 import { STONES, buildInventoryModel } from "./inventoryData.js";
 import { fmtCts, fmtUsd, fmtCtsShort, fmtUsdShort, fmtCtsTick, fmtUsdTick, fmtShare, fmtCount } from "./inventoryFormat.js";
 import { useInventoryReport } from "./useInventoryReport.js";
@@ -160,8 +160,59 @@ function StoneTitle({ stone, text }) {
   );
 }
 
+// Password screen shown in place of the page until the inventory password is entered.
+// Same centred-card look as the dashboard sign-in page.
+function InventoryLockScreen({ configured, onUnlock }) {
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!password || busy) return;
+    setBusy(true);
+    setError("");
+    const message = await onUnlock(password);
+    setBusy(false);
+    if (message) { setError(message); setPassword(""); }
+  };
+
+  return (
+    <div className="card inv-state animate-in" style={{ maxWidth: 400 }}>
+      <div className="inv-state-icon" style={{ background: "rgba(79,70,229,.12)", color: "var(--primary-2)" }}>
+        <IconLock width={22} height={22} />
+      </div>
+      <h2 style={{ margin: "0 0 6px", fontFamily: "'Fraunces',serif", fontWeight: 700, fontSize: 21, color: "var(--text)" }}>
+        Diamond &amp; LGD Inventory
+      </h2>
+      {configured ? (
+        <>
+          <p style={{ margin: "0 0 20px", fontSize: 12.5, color: "var(--mut)", lineHeight: 1.6 }}>
+            This section is password protected. Enter the inventory password to view it.
+          </p>
+          <form onSubmit={submit} style={{ textAlign: "left" }}>
+            <input type="password" className="input" placeholder="Password" autoFocus autoComplete="off"
+              aria-label="Inventory password" value={password} onChange={(e) => setPassword(e.target.value)}
+              style={{ paddingLeft: 14, marginBottom: 14 }} />
+            {error && <div role="alert" style={{ fontSize: 12, color: "var(--danger-dk)", marginBottom: 14, textAlign: "center", fontWeight: 600 }}>{error}</div>}
+            <button type="submit" className="btn btn-primary" disabled={busy || !password}
+              style={{ width: "100%", justifyContent: "center", padding: "11px 16px" }}>
+              {busy ? "Checking…" : "Unlock"}
+            </button>
+          </form>
+        </>
+      ) : (
+        <p style={{ margin: 0, fontSize: 12.5, color: "var(--mut)", lineHeight: 1.6 }}>
+          This section is password protected, but no password has been set up on this server yet.
+          Ask the admin to set <b>INVENTORY_PASSWORD</b>.
+        </p>
+      )}
+    </div>
+  );
+}
+
 // Which report was read, when it was saved, and how the values were worked out.
-function ReportSource({ report, warning }) {
+function ReportSource({ report, warning, onLock }) {
   const saved = report.mtimeMs ? new Date(report.mtimeMs).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : null;
   return (
     <div className="inv-source animate-in" role="note">
@@ -184,6 +235,11 @@ function ReportSource({ report, warning }) {
       ) : (
         <button type="button" className="btn btn-ghost" disabled title="The Excel file becomes available after the next sync from the office PC">
           <IconDownload width={15} height={15} /> Download Excel
+        </button>
+      )}
+      {onLock && (
+        <button type="button" className="btn btn-ghost" onClick={onLock} title="Lock this section again; the password is asked next time">
+          <IconLock width={15} height={15} /> Lock
         </button>
       )}
       {warning && <div className="inv-warn">{warning}</div>}
@@ -350,7 +406,10 @@ function InventorySummary({ summary }) {
 
 // Normally loads the daily report from the server. Pass `data` (an inventory object, shape
 // in inventoryData.js) to show fixed figures instead, e.g. SAMPLE_INVENTORY for a preview.
-// `onReport` receives { reportDate, mtimeMs, fileName } whenever a report loads (header text).
+// `onReport` receives { reportDate, mtimeMs, fileName } whenever a report loads (header text),
+// and null when none is shown (e.g. while the page is locked).
+// The live page is password protected (lib/inventoryLock.js): until the password is entered it
+// shows only the password screen, and the server sends no figures.
 export default function InventoryDashboard({ data, refreshToken = 0, onReport }) {
   const live = useInventoryReport({ enabled: data === undefined, refreshToken });
   const report = data === undefined ? live.report : null;
@@ -358,14 +417,16 @@ export default function InventoryDashboard({ data, refreshToken = 0, onReport })
   const model = useMemo(() => (source ? buildInventoryModel(source) : null), [source]);
 
   useEffect(() => {
-    if (report && onReport) onReport({ reportDate: report.reportDate, mtimeMs: report.mtimeMs, fileName: report.fileName });
+    if (onReport) onReport(report ? { reportDate: report.reportDate, mtimeMs: report.mtimeMs, fileName: report.fileName } : null);
   }, [report, onReport]);
 
   if (!model) {
     return (
       <div className="inv-page">
         <style>{INVENTORY_CSS}</style>
-        {live.status === "error" ? (
+        {live.status === "locked" ? (
+          <InventoryLockScreen configured={live.configured} onUnlock={live.unlock} />
+        ) : live.status === "error" ? (
           <StateCard tone="error" icon={<IconFileWarning width={24} height={24} />} title="Couldn't load the Diamond & LGD report">
             <div>{live.error}</div>
             <div style={{ marginTop: 10 }}>The page looks for the newest <b>DIA &amp; LGD STOCK SUMMARY dd.mm.yyyy.xlsx</b> in the daily report folders.</div>
@@ -387,7 +448,7 @@ export default function InventoryDashboard({ data, refreshToken = 0, onReport })
       <style>{INVENTORY_CSS}</style>
 
       {model.isSample && <SampleNotice />}
-      {report && <ReportSource report={report} warning={live.warning} />}
+      {report && <ReportSource report={report} warning={live.warning} onLock={live.lock} />}
 
       <div className="inv-cards">
         {model.cards.map((c, i) => <InventoryStatCard key={c.key} card={c} delay={i * 40} />)}
