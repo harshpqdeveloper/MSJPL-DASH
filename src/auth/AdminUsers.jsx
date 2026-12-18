@@ -1,6 +1,6 @@
 // /admin — the admin adds dashboard users (ID + password), resets passwords and removes users,
-// and decides per user who may open Diamond & LGD Inventory (each with their own inventory
-// password). Passwords are shown exactly once, right after they are created or reset; the server
+// decides per user who may open Diamond & LGD Inventory (each with their own inventory
+// password), and can give other users admin rights. Passwords are shown exactly once, right after they are created or reset; the server
 // only keeps a hash.
 import React, { useCallback, useEffect, useState } from "react";
 import logoSmall from "../assets/logo-small.png";
@@ -21,6 +21,7 @@ const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { day:"2-d
 export default function AdminUsers() {
   const { session, logout, expired } = useSession();
   const [users, setUsers] = useState(null);
+  const [mainAdmin, setMainAdmin] = useState(null); // the server's admin login (can't be changed here)
   const [loadError, setLoadError] = useState("");
   const [newId, setNewId] = useState("");
   const [newPw, setNewPw] = useState("");
@@ -44,8 +45,9 @@ export default function AdminUsers() {
 
   const refresh = useCallback(async () => {
     try {
-      const { users: list } = await call("GET");
+      const { users: list, mainAdmin: owner } = await call("GET");
       setUsers(list.sort((a, b) => a.username.localeCompare(b.username)));
+      setMainAdmin(owner || null);
       setLoadError("");
     } catch (e) {
       setLoadError(e.message);
@@ -107,6 +109,23 @@ export default function AdminUsers() {
     try {
       await call("DELETE", { username }, "/api/auth/access");
       if (created?.username === username && created.kind.startsWith("inv")) setCreated(null);
+      await refresh();
+    } catch (err) {
+      window.alert(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Admin rights for a dashboard user (nobody can change their own — the server refuses that too).
+  const setAdmin = async (username, makeAdmin) => {
+    const question = makeAdmin
+      ? `Make "${username}" an admin?\n\nThey will be able to add and remove users, reset passwords, give or remove Diamond & LGD Inventory access, and make other users admins. They also open Diamond & LGD Inventory without an inventory password.`
+      : `Remove admin rights from "${username}"? They stay a normal dashboard user.`;
+    if (!window.confirm(question)) return;
+    setBusy(true);
+    try {
+      await call("POST", { username, admin: makeAdmin }, "/api/auth/role");
       await refresh();
     } catch (err) {
       window.alert(err.message);
@@ -206,7 +225,8 @@ export default function AdminUsers() {
         <Panel title="Users" hint="everyone who can open the dashboard"
           right={users && <span style={{ fontSize:11.5, color:C.mut, background:"var(--panel-2)", border:`1px solid ${C.line}`, borderRadius:999, padding:"5px 12px" }}><b style={{ color:C.text }}>{users.length}</b> {users.length === 1 ? "user" : "users"}</span>}>
           <div style={{ fontSize:12, color:C.mut, marginBottom:12 }}>
-            Admin login (<b>{session.username}</b>) is set on the server and can't be changed here.
+            Main admin login (<b>{mainAdmin || "set on the server"}</b>) is set on the server and can't be changed here.
+            Users with <b>admin rights</b> can manage users and access too.
             <br />
             <b>Diamond &amp; LGD Inventory</b> is visible only to users given access below — each with their own inventory
             password, asked after their normal sign-in. The admin always has access.
@@ -224,12 +244,14 @@ export default function AdminUsers() {
               <div className="table-scroll">
                 <table style={{ fontSize:12.5 }}>
                   <thead><tr style={{ fontSize:10.5, textTransform:"uppercase", letterSpacing:".05em" }}>
-                    <th style={th}>ID</th><th style={th}>Added</th><th style={th}>Password set</th><th style={th}>Diamond &amp; LGD Inventory access</th><th style={{ ...th, textAlign:"right" }}>Login</th>
+                    <th style={th}>ID</th><th style={th}>Added</th><th style={th}>Password set</th><th style={th}>Diamond &amp; LGD Inventory access</th><th style={th}>Admin rights</th><th style={{ ...th, textAlign:"right" }}>Login</th>
                   </tr></thead>
                   <tbody>
                     {users.map((u) => (
                       <tr key={u.username} className="hoverable">
-                        <td style={{ ...td, fontWeight:700, color:"var(--primary-dk)" }}>{u.username}</td>
+                        <td style={{ ...td, fontWeight:700, color:"var(--primary-dk)" }}>
+                          {u.username}{u.username === session.username && <span style={{ fontWeight:600, color:C.mut }}> (you)</span>}
+                        </td>
                         <td style={td}>{fmtDate(u.createdAt)}</td>
                         <td style={td}>{fmtDate(u.passwordSetAt)}</td>
                         <td style={td}>
@@ -250,10 +272,26 @@ export default function AdminUsers() {
                             </>)}
                           </div>
                         </td>
+                        <td style={td}>
+                          <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+                            {u.isAdmin ? (<>
+                              <span className="pill-soft" style={{ background:"rgba(124,58,237,.12)", color:"var(--primary-dk)" }} title={u.adminSince ? `Admin since ${fmtDate(u.adminSince)}` : undefined}>
+                                <span className="dot" style={{ background:"var(--primary-1)" }} />Admin
+                              </span>
+                              {u.username !== session.username && (
+                                <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setAdmin(u.username, false)}>Remove admin</button>
+                              )}
+                            </>) : (
+                              <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setAdmin(u.username, true)}
+                                title="Let this user manage users and access like the admin">Make admin</button>
+                            )}
+                          </div>
+                        </td>
                         <td style={{ ...td, textAlign:"right" }}>
                           <div style={{ display:"inline-flex", gap:8 }}>
                             <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => resetUser(u.username)}>Reset password</button>
-                            <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => removeUser(u.username)} style={{ color:"var(--danger-dk)" }}>Remove</button>
+                            <button type="button" className="btn btn-ghost" disabled={busy || u.username === session.username} onClick={() => removeUser(u.username)} style={{ color:"var(--danger-dk)" }}
+                              title={u.username === session.username ? "You can't remove your own account" : undefined}>Remove</button>
                           </div>
                         </td>
                       </tr>

@@ -32,6 +32,12 @@ API (`/api/excel/*`) refuses requests without a valid session.
   once — copy them and send them to the person.
 - **Users** are stored in the private Supabase bucket as `auth/users.json` (passwords are
   hashed). Removing a user or resetting their password signs them out within ~30 seconds.
+- **Admin rights:** on `/admin` (sidebar → Admin → *Users & access*) an admin can **Make admin** /
+  **Remove admin** for any user. Users with admin rights can do everything on `/admin` (add/remove
+  users, reset passwords, give inventory access, make other admins) and open Diamond & LGD Inventory
+  without an inventory password — but not `/analytics`, which stays with the main admin login above.
+  Nobody can change their own admin rights or remove their own account, and the main admin login
+  can't be changed from `/admin`. Changes take effect within ~30 seconds, without signing in again.
 - Sessions last 12 hours. Required env vars (locally in `.env`, and on Vercel):
   `ANALYTICS_ADMIN_EMAIL`, `ANALYTICS_ADMIN_PASSWORD`, `ANALYTICS_SESSION_SECRET`,
   `SUPABASE_URL`, `SUPABASE_SECRET_KEY`.
