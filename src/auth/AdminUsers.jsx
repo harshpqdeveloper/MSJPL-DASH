@@ -165,7 +165,7 @@ export default function AdminUsers() {
       <style>{GLOBAL_CSS}</style>
 
       <header className="dash-header" style={{ padding:"14px clamp(14px,4vw,26px)" }}>
-        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:14, maxWidth:1200, margin:"0 auto" }}>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:14 }}>
           <div style={{ display:"flex", alignItems:"center", gap:12, minWidth:0 }}>
             <img src={logoSmall} alt="m.suresh" style={{ height:30, width:"auto", flex:"none" }} />
             <div style={{ minWidth:0 }}>
@@ -182,9 +182,10 @@ export default function AdminUsers() {
         </div>
       </header>
 
-      <main style={{ maxWidth:1200, margin:"0 auto", padding:"20px clamp(14px,4vw,26px) 40px" }}>
+      {/* Full screen width, same side padding as the dashboard. */}
+      <main style={{ padding:"20px clamp(14px,4vw,26px) 40px" }}>
         <Panel title="Add a user" hint="they sign in to the dashboard with this ID and password" style={{ marginBottom:20 }}>
-          <form onSubmit={addUser} style={{ display:"flex", gap:10, flexWrap:"wrap", alignItems:"flex-start" }}>
+          <form onSubmit={addUser} style={{ display:"flex", gap:10, flexWrap:"wrap", alignItems:"flex-start", maxWidth:980 }}>
             <input className="input" placeholder="ID (e.g. ramesh)" value={newId} autoCapitalize="none" spellCheck={false}
               onChange={(e) => setNewId(e.target.value)} style={{ paddingLeft:14, flex:"1 1 200px", minWidth:0 }} />
             <div style={{ display:"flex", gap:8, flex:"1 1 260px", minWidth:0 }}>
