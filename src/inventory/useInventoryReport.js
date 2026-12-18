@@ -2,8 +2,9 @@
 // Re-checks every minute — the server only re-reads the Excel file when it has changed —
 // and again whenever `refreshToken` changes (the header's refresh button).
 //
-// The page has its own password (lib/inventoryLock.js): while it isn't entered the server
-// answers 403 { locked: true } and status is "locked"; unlock() / lock() switch it.
+// Access is per user (lib/inventoryLock.js, set by the admin on /admin): users without access get
+// 403 { noAccess } -> status "noaccess"; users with access get 403 { locked } -> status "locked"
+// until they enter their own inventory password. unlock() / lock() switch it.
 import { useState, useEffect, useCallback } from "react";
 import { useSession } from "../auth/session.js";
 
@@ -11,25 +12,25 @@ const POLL_MS = 60_000;
 
 export function useInventoryReport({ enabled = true, refreshToken = 0 } = {}) {
   const { expired } = useSession();
-  // status: loading | ready | error | locked. Once a report has loaded, a failed refresh keeps it
-  // on screen and only sets `warning` — but becoming locked always hides it.
-  const [state, setState] = useState({ status: "loading", report: null, error: "", warning: "", configured: true });
+  // status: loading | ready | error | locked | noaccess. Once a report has loaded, a failed refresh
+  // keeps it on screen and only sets `warning` — but becoming locked or losing access hides it.
+  const [state, setState] = useState({ status: "loading", report: null, error: "", warning: "" });
 
   const load = useCallback(async () => {
     const keepOrFail = (message) => setState((s) => (s.report
       ? { ...s, warning: message }
-      : { status: "error", report: null, error: message, warning: "", configured: true }));
+      : { status: "error", report: null, error: message, warning: "" }));
     try {
       const res = await fetch("/api/inventory/summary", { cache: "no-store" });
       if (res.status === 401) { expired(); return; }
       const body = await res.json().catch(() => null);
       if (!body) return keepOrFail("This server doesn't provide the inventory report. Open the dashboard from the office server (npm run dev / npm run preview).");
-      if (res.status === 403 && body.locked) {
-        setState({ status: "locked", report: null, error: body.error || "", warning: "", configured: body.configured !== false });
+      if (res.status === 403 && (body.locked || body.noAccess)) {
+        setState({ status: body.noAccess ? "noaccess" : "locked", report: null, error: body.error || "", warning: "" });
         return;
       }
       if (!res.ok || !body.found) return keepOrFail(body.error || `The report request failed (${res.status}).`);
-      setState({ status: "ready", report: body, error: "", warning: body.stale ? body.warning || "" : "", configured: true });
+      setState({ status: "ready", report: body, error: "", warning: body.stale ? body.warning || "" : "" });
     } catch (e) {
       keepOrFail("Could not reach the dashboard server to load the inventory report.");
     }
@@ -55,6 +56,7 @@ export function useInventoryReport({ enabled = true, refreshToken = 0 } = {}) {
       });
       if (res.status === 401) { expired(); return ""; } // signed out meanwhile
       const body = await res.json().catch(() => ({}));
+      if (body.noAccess) { await load(); return ""; } // access was removed meanwhile
       if (!res.ok) return body.error || "Could not unlock. Please try again.";
       setState((s) => ({ ...s, status: "loading", error: "" }));
       await load();

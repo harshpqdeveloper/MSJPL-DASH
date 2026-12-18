@@ -9,6 +9,7 @@ import { IconGem, IconFlask, IconPlane, IconInfo, IconLayers, IconSpinner, IconF
 import { STONES, buildInventoryModel } from "./inventoryData.js";
 import { fmtCts, fmtUsd, fmtCtsShort, fmtUsdShort, fmtCtsTick, fmtUsdTick, fmtShare, fmtCount } from "./inventoryFormat.js";
 import { useInventoryReport } from "./useInventoryReport.js";
+import { useSession } from "../auth/session.js";
 
 // Chart series colours: Diamond = blue, LGD = green. Both clear 3:1 contrast on white
 // and stay distinct for colour-blind readers.
@@ -160,9 +161,9 @@ function StoneTitle({ stone, text }) {
   );
 }
 
-// Password screen shown in place of the page until the inventory password is entered.
-// Same centred-card look as the dashboard sign-in page.
-function InventoryLockScreen({ configured, onUnlock }) {
+// Password screen shown in place of the page until the user enters their own inventory password
+// (set for them by the admin on /admin). Same centred-card look as the dashboard sign-in page.
+function InventoryLockScreen({ onUnlock }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -185,28 +186,19 @@ function InventoryLockScreen({ configured, onUnlock }) {
       <h2 style={{ margin: "0 0 6px", fontFamily: "'Fraunces',serif", fontWeight: 700, fontSize: 21, color: "var(--text)" }}>
         Diamond &amp; LGD Inventory
       </h2>
-      {configured ? (
-        <>
-          <p style={{ margin: "0 0 20px", fontSize: 12.5, color: "var(--mut)", lineHeight: 1.6 }}>
-            This section is password protected. Enter the inventory password to view it.
-          </p>
-          <form onSubmit={submit} style={{ textAlign: "left" }}>
-            <input type="password" className="input" placeholder="Password" autoFocus autoComplete="off"
-              aria-label="Inventory password" value={password} onChange={(e) => setPassword(e.target.value)}
-              style={{ paddingLeft: 14, marginBottom: 14 }} />
-            {error && <div role="alert" style={{ fontSize: 12, color: "var(--danger-dk)", marginBottom: 14, textAlign: "center", fontWeight: 600 }}>{error}</div>}
-            <button type="submit" className="btn btn-primary" disabled={busy || !password}
-              style={{ width: "100%", justifyContent: "center", padding: "11px 16px" }}>
-              {busy ? "Checking…" : "Unlock"}
-            </button>
-          </form>
-        </>
-      ) : (
-        <p style={{ margin: 0, fontSize: 12.5, color: "var(--mut)", lineHeight: 1.6 }}>
-          This section is password protected, but no password has been set up on this server yet.
-          Ask the admin to set <b>INVENTORY_PASSWORD</b>.
-        </p>
-      )}
+      <p style={{ margin: "0 0 20px", fontSize: 12.5, color: "var(--mut)", lineHeight: 1.6 }}>
+        This section is password protected. Enter your inventory password to view it — the admin gives it to you.
+      </p>
+      <form onSubmit={submit} style={{ textAlign: "left" }}>
+        <input type="password" className="input" placeholder="Inventory password" autoFocus autoComplete="off"
+          aria-label="Inventory password" value={password} onChange={(e) => setPassword(e.target.value)}
+          style={{ paddingLeft: 14, marginBottom: 14 }} />
+        {error && <div role="alert" style={{ fontSize: 12, color: "var(--danger-dk)", marginBottom: 14, textAlign: "center", fontWeight: 600 }}>{error}</div>}
+        <button type="submit" className="btn btn-primary" disabled={busy || !password}
+          style={{ width: "100%", justifyContent: "center", padding: "11px 16px" }}>
+          {busy ? "Checking…" : "Unlock"}
+        </button>
+      </form>
     </div>
   );
 }
@@ -237,7 +229,7 @@ function ReportSource({ report, warning, onLock }) {
           <IconDownload width={15} height={15} /> Download Excel
         </button>
       )}
-      {onLock && (
+      {onLock && ( /* admins open it without a password, so they get no Lock button */
         <button type="button" className="btn btn-ghost" onClick={onLock} title="Lock this section again; the password is asked next time">
           <IconLock width={15} height={15} /> Lock
         </button>
@@ -411,6 +403,7 @@ function InventorySummary({ summary }) {
 // The live page is password protected (lib/inventoryLock.js): until the password is entered it
 // shows only the password screen, and the server sends no figures.
 export default function InventoryDashboard({ data, refreshToken = 0, onReport }) {
+  const { session } = useSession();
   const live = useInventoryReport({ enabled: data === undefined, refreshToken });
   const report = data === undefined ? live.report : null;
   const source = data !== undefined ? data : report && report.data;
@@ -425,7 +418,11 @@ export default function InventoryDashboard({ data, refreshToken = 0, onReport })
       <div className="inv-page">
         <style>{INVENTORY_CSS}</style>
         {live.status === "locked" ? (
-          <InventoryLockScreen configured={live.configured} onUnlock={live.unlock} />
+          <InventoryLockScreen onUnlock={live.unlock} />
+        ) : live.status === "noaccess" ? (
+          <StateCard tone="error" icon={<IconLock width={24} height={24} />} title="No access to Diamond & LGD Inventory">
+            Your access to this section has been removed. Ask the admin if you need it.
+          </StateCard>
         ) : live.status === "error" ? (
           <StateCard tone="error" icon={<IconFileWarning width={24} height={24} />} title="Couldn't load the Diamond & LGD report">
             <div>{live.error}</div>
@@ -448,7 +445,7 @@ export default function InventoryDashboard({ data, refreshToken = 0, onReport })
       <style>{INVENTORY_CSS}</style>
 
       {model.isSample && <SampleNotice />}
-      {report && <ReportSource report={report} warning={live.warning} onLock={live.lock} />}
+      {report && <ReportSource report={report} warning={live.warning} onLock={session?.isAdmin ? null : live.lock} />}
 
       <div className="inv-cards">
         {model.cards.map((c, i) => <InventoryStatCard key={c.key} card={c} delay={i * 40} />)}

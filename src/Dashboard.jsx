@@ -419,7 +419,14 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileName, fileTime
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
     typeof savedUi.sidebarCollapsed === "boolean" ? savedUi.sidebarCollapsed : (typeof window !== "undefined" && window.innerWidth < 768)
   );
-  const [activeSection, setActiveSection] = useState(savedUi.activeSection ?? "overview");
+  // Diamond & LGD Inventory is shown only to the admin and users the admin gave access to
+  // (/admin). The server enforces this too; here it just hides the menu item.
+  const canInventory = Boolean(session?.inventoryAccess);
+  const navSections = NAV_SECTIONS.filter((s) => s.key !== INVENTORY_KEY || canInventory);
+  const [activeSection, setActiveSection] = useState(() => {
+    const saved = savedUi.activeSection ?? "overview";
+    return saved === INVENTORY_KEY && !canInventory ? "overview" : saved;
+  });
   const sectionRefs = { overview: useRef(null), casting: useRef(null), funnel: useRef(null), partymix: useRef(null) };
 
   // Persist filter/UI state on every change so a refresh restores it exactly.
@@ -427,7 +434,7 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileName, fileTime
     saveUiSession({ party, cat, metal, sidebarCollapsed, activeSection });
   }, [party, cat, metal, sidebarCollapsed, activeSection]);
 
-  const onInventory = activeSection === INVENTORY_KEY;
+  const onInventory = canInventory && activeSection === INVENTORY_KEY;
   // Section to scroll to once the production page has re-rendered (when coming back from inventory).
   const pendingScrollRef = useRef(null);
 
@@ -481,7 +488,7 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileName, fileTime
 
         <div style={{ flex:1, overflowY:"auto", overflowX:"hidden", padding:"0 10px" }}>
           {!sidebarCollapsed && <div className="sidebar-section-title">Navigate</div>}
-          {NAV_SECTIONS.map((s) => {
+          {navSections.map((s) => {
             const NavIcon = s.icon || IconGrid;
             return (
               <div key={s.key} className={`sidebar-navitem${activeSection === s.key ? " active" : ""}`}
@@ -491,6 +498,15 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileName, fileTime
               </div>
             );
           })}
+
+          {/* Admin only: who can sign in, and who may open Diamond & LGD Inventory */}
+          {session?.isAdmin && (<>
+            {!sidebarCollapsed && <div className="sidebar-section-title">Admin</div>}
+            <a href="/admin" className="sidebar-navitem" style={{ textDecoration:"none" }} title={sidebarCollapsed ? "Users & access" : undefined}>
+              <IconUsers width={16} height={16} style={{ flex:"none" }} />
+              {!sidebarCollapsed && <span>Users &amp; access</span>}
+            </a>
+          </>)}
 
           {!sidebarCollapsed && <div className="sidebar-section-title">Data</div>}
           <div style={{ padding: sidebarCollapsed ? "0" : "0 14px" }}>

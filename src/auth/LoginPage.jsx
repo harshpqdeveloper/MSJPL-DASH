@@ -23,7 +23,7 @@ export default function LoginPage({ onSuccess, title = "Sign in", note, error: o
         body: JSON.stringify({ username, password }),
       });
       const body = await res.json().catch(() => ({}));
-      if (res.ok) { onSuccess({ username: body.username, isAdmin: body.isAdmin }); return; }
+      if (res.ok) { onSuccess({ username: body.username, isAdmin: body.isAdmin, inventoryAccess: Boolean(body.inventoryAccess) }); return; }
       setError(body.error || "Could not sign in.");
     } catch {
       setError("Could not reach the server.");
