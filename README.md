@@ -70,7 +70,10 @@ the production Excel above:
   scheduled task "MSJPL Inventory Sync", which every 10 minutes (while that Windows user is signed
   in) runs a hidden check and uploads only when a new report has appeared — nothing has to stay
   open, and it survives restarts. Last result: `logs\inventory-sync.log`. Remove it with
-  `schtasks /Delete /TN "MSJPL Inventory Sync" /F`. Alternative: keep **`start-inventory-sync.bat`**
+  `schtasks /Delete /TN "MSJPL Inventory Sync" /F`. **On the office PC the dashboard's AutoHotkey script
+  (`DashBoard_Report.ahk`) runs `scripts\inventory-sync-task.vbs` as STEP 0 of every run instead, so the
+  inventory updates in the same run as the dashboard; the scheduled task is disabled there — don't
+  re-enable it, or the two update at different times.** Alternative: keep **`start-inventory-sync.bat`**
   (`npm run sync:inventory`) open in a window. Either way it uploads the computed totals
   (`<bucket>/inventory/latest.json`) and the report file itself (`<bucket>/inventory/report.xlsx`, for
   the download button) to the private Supabase bucket; the Vercel page reads them from there. Uses the

@@ -12,6 +12,7 @@ import { loadUiSession, saveUiSession } from "./sessionPersistence.js";
 import { useSession } from "./auth/session.js";
 import FooterTrigger from "./analytics/FooterTrigger.jsx";
 import InventoryDashboard from "./inventory/InventoryDashboard.jsx";
+import { isDataDateBehind } from "./dataFreshness.js";
 
 const METALS = ["Gold","Silver","Platinum","Other"];
 // Literal hex (not CSS-var strings) — these feed both plain style backgrounds and
@@ -345,6 +346,9 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileName, fileTime
     return () => clearInterval(id);
   }, []);
   const yesterday = shiftYmd(today, -1);
+  // "Data as of" an earlier day than today -> red "not updated" note in the header. Re-evaluated
+  // whenever a new file loads (meta.asOf) or the day rolls over (today, checked each minute).
+  const dataOutdated = isDataDateBehind(meta.asOf, today);
 
   // Orders raised on a day = lines whose Order Dt is that day — respects current filters
   const ordersIn = useMemo(() => {
@@ -533,6 +537,9 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileName, fileTime
                     <span style={{ color:"var(--primary-dk)", fontWeight:700 }}>Data as of {meta.asOf}</span>
                     {fileTime != null && (
                       <span style={{ color:"var(--primary-dk)", fontWeight:600 }}> · {new Date(fileTime).toLocaleTimeString("en-IN", { hour:"numeric", minute:"2-digit" })}</span>
+                    )}
+                    {dataOutdated && (
+                      <span role="status" style={{ color:"var(--danger-dk)", fontWeight:800 }}> (Dashboard Not Updated – PC Is Locked)</span>
                     )}
                   </div>
                 )}
