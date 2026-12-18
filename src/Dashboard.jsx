@@ -4,7 +4,7 @@ import logoSmall from "./assets/logo-small.png";
 import { C, GRAD_BLUE, GRAD_PURPLE, GRAD_GOLD, GRAD_SILVER, GRAD_PLAT, GRAD_SUCCESS, GLOBAL_CSS, REDUCED_MOTION } from "./theme.js";
 import { Segmented, PopoverButton, CH, TT, useCountUp, MiniBars, StatCard, Panel } from "./ui.jsx";
 import {
-  IconRefresh, IconChevronDown, IconInbox, IconSettings,
+  IconChevronDown, IconInbox,
   IconMenu, IconChevronLeft, IconGrid, IconUser, IconGem,
   IconLayers, IconTrendingUp, IconShieldCheck, IconCalendar, IconX, IconSearch, IconUsers, IconLogOut,
 } from "./icons.jsx";
@@ -291,23 +291,17 @@ const NAV_SECTIONS = [
   { key: INVENTORY_KEY, label: "Diamond & LGD Inventory", icon: IconGem },
 ];
 
-export default function Dashboard({ rows: ROWS, meta, funnel, fileName, fileTime, onRefresh }) {
+// App.jsx also passes fileName and onRefresh; the sidebar that used them was removed.
+export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
   const { session, logout } = useSession();
 
   // Restored once per mount (e.g. after a page refresh); filters/sidebar state persists
   // independently of which Excel file is currently loaded.
   const [savedUi] = useState(() => loadUiSession() || {});
 
-  const [refreshing, setRefreshing] = useState(false);
-  // Inventory page: bumped by the refresh button so it re-checks its report too; the loaded
-  // report's date feeds the header.
-  const [invRefresh, setInvRefresh] = useState(0);
+  // Inventory page: the loaded report's date feeds the header. There is no manual refresh any
+  // more — App.jsx re-checks the Excel every few seconds and the inventory page every minute.
   const [invReport, setInvReport] = useState(null);
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    setInvRefresh((n) => n + 1);
-    try { await onRefresh(); } finally { setRefreshing(false); }
-  };
 
   const [party, setParty] = useState(savedUi.party ?? "All");
   const [cat, setCat] = useState(savedUi.cat ?? "All");
@@ -478,10 +472,14 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileName, fileTime
 
       {/* ---------- Sidebar: real in-page navigation + data actions, not fabricated links ---------- */}
       <aside className={`sidebar${sidebarCollapsed ? " collapsed" : ""}`} style={{ width: sidebarCollapsed ? 78 : 246 }}>
-        <div style={{ display:"flex", alignItems:"center", gap:10, padding:"18px 16px", borderBottom:"1px solid var(--sidebar-line)" }}>
-          <img src={logoSmall} alt="m.suresh" style={{ height:30, width:"auto", flex:"none" }} />
-          <button type="button" className="sidebar-collapse-btn" style={{ marginLeft:"auto" }}
-            onClick={() => setSidebarCollapsed((v) => !v)} aria-label="Toggle sidebar">
+        {/* Collapsed, the logo doesn't fit the narrow bar, so only the expand (→) button shows,
+            centred; the row keeps the same height either way so the menu below doesn't jump. */}
+        <div style={{ display:"flex", alignItems:"center", justifyContent: sidebarCollapsed ? "center" : "flex-start", gap:10,
+          padding: sidebarCollapsed ? "18px 0" : "18px 16px", borderBottom:"1px solid var(--sidebar-line)" }}>
+          {!sidebarCollapsed && <img src={logoSmall} alt="m.suresh" style={{ height:30, width:"auto", flex:"none" }} />}
+          <button type="button" className="sidebar-collapse-btn" style={{ marginLeft: sidebarCollapsed ? 0 : "auto" }}
+            onClick={() => setSidebarCollapsed((v) => !v)} aria-expanded={!sidebarCollapsed}
+            aria-label={sidebarCollapsed ? "Expand menu" : "Collapse menu"} title={sidebarCollapsed ? "Expand menu" : "Collapse menu"}>
             <IconChevronLeft width={15} height={15} style={{ transform: sidebarCollapsed ? "rotate(180deg)" : "none", transition:"transform .25s ease" }} />
           </button>
         </div>
@@ -507,20 +505,6 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileName, fileTime
               {!sidebarCollapsed && <span>Users &amp; access</span>}
             </a>
           </>)}
-
-          {!sidebarCollapsed && <div className="sidebar-section-title">Data</div>}
-          <div style={{ padding: sidebarCollapsed ? "0" : "0 14px" }}>
-            {!sidebarCollapsed && (
-              <div style={{ fontSize:11.5, color:"var(--sidebar-text-dim)", fontWeight:700, marginBottom:10, lineHeight:1.5, wordBreak:"break-word" }}>
-                {fileName || "No file"}
-              </div>
-            )}
-            <button type="button" onClick={onRefresh} className="sidebar-navitem" style={{ width:"100%", justifyContent: sidebarCollapsed ? "center" : "flex-start", border:"none", background:"transparent" }}
-              title={sidebarCollapsed ? "Re-check the excel folder now" : undefined}>
-              <IconRefresh width={16} height={16} style={{ flex:"none" }} />
-              {!sidebarCollapsed && <span>Refresh data</span>}
-            </button>
-          </div>
         </div>
 
         <div style={{ padding:14, borderTop:"1px solid var(--sidebar-line)", display:"flex", alignItems:"center", gap:9 }}>
@@ -539,7 +523,7 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileName, fileTime
               </button>
               <div style={{ minWidth:0, maxWidth:"100%" }}>
                 <h1 style={{ margin:0, fontFamily:"'Fraunces',serif", fontWeight:700, fontSize:"clamp(16px,4.5vw,21px)", color:C.text, letterSpacing:"-.01em", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
-                  {onInventory ? <>Diamond &amp; LGD Inventory</> : <>Production &amp; Casting Dashboard</>}
+                  {onInventory ? <>Diamond &amp; LGD Inventory WIP 1</> : <>Production &amp; Casting Dashboard</>}
                 </h1>
                 {onInventory ? (
                   <div style={{ fontSize:12, color:"var(--primary-dk)", fontWeight:700, marginTop:2, wordBreak:"break-word" }}>
@@ -564,21 +548,6 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileName, fileTime
             </div>
 
             <div style={{ display:"flex", alignItems:"center", gap:9, flexWrap:"wrap" }}>
-              <button type="button" className="btn btn-icon" onClick={handleRefresh} disabled={refreshing} aria-label="Refresh data" title="Refresh data">
-                <IconRefresh width={16} height={16} style={refreshing ? { animation:"spin .8s linear infinite" } : undefined} />
-              </button>
-
-              <PopoverButton icon={<IconSettings width={16} height={16} />} label="File details" panelTitle="File details">
-                {[["Sheet", meta.sheetName], ["Header row", meta.headerRow], ["Order lines", fmt(ROWS.length)], ["Snapshot date", meta.asOf || "—"]].map(([k2, v]) => (
-                  <div key={k2} style={{ display:"flex", justifyContent:"space-between", fontSize:12.5, padding:"5px 0", borderBottom:"1px solid var(--line-soft)" }}>
-                    <span style={{ color:"var(--mut)" }}>{k2}</span><span style={{ fontWeight:700, color:"var(--text)" }}>{v}</span>
-                  </div>
-                ))}
-                {meta.missing.length > 0 && (
-                  <div style={{ fontSize:11.5, color:"var(--warning-dk)", marginTop:9, lineHeight:1.5 }}>Missing columns: {meta.missing.join(", ")}</div>
-                )}
-              </PopoverButton>
-
               <PopoverButton icon={<IconUser width={16} height={16} />} label="Account" panelTitle="Account">
                 <div style={{ fontSize:12.5, color:"var(--mut)", lineHeight:1.6, marginBottom:12, wordBreak:"break-word" }}>
                   Signed in as <b style={{ color:"var(--text)" }}>{session?.username}</b>{session?.isAdmin && " (admin)"}
@@ -600,7 +569,7 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileName, fileTime
 
         <div style={{ padding:"22px clamp(14px,4vw,26px) 44px", maxWidth:"100%" }}>
           {/* ---------- Diamond & LGD Inventory: its own page, independent of the production data ---------- */}
-          {onInventory ? <InventoryDashboard refreshToken={invRefresh} onReport={setInvReport} /> : (<>
+          {onInventory ? <InventoryDashboard onReport={setInvReport} /> : (<>
           {/* ---------- Filters ---------- */}
           <div className="card animate-in" style={{ padding:"14px clamp(12px,4vw,18px)", marginBottom:20, borderRadius:18, display:"flex", flexWrap:"wrap", alignItems:"center", gap:16 }}>
             <div style={{ display:"flex", alignItems:"center", gap:9, minWidth:0, maxWidth:"100%" }}>

@@ -1,6 +1,6 @@
 // Fetches the Diamond & LGD report figures from /api/inventory/summary (lib/inventoryFile.js).
 // Re-checks every minute — the server only re-reads the Excel file when it has changed —
-// and again whenever `refreshToken` changes (the header's refresh button).
+// and again whenever the optional `refreshToken` changes (nothing passes one at the moment).
 //
 // Access is per user (lib/inventoryLock.js, set by the admin on /admin): users without access get
 // 403 { noAccess } -> status "noaccess"; users with access get 403 { locked } -> status "locked"
