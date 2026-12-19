@@ -111,9 +111,16 @@ export function Segmented({ options, value, onChange, getLabel = (o) => o, getKe
   useLayoutEffect(() => {
     const el = btnRefs.current[getKey(value)];
     const cont = containerRef.current;
-    if (el && cont) {
-      setIndicator({ left: el.offsetLeft, width: el.offsetWidth, ready: true });
-    }
+    if (!el || !cont) return undefined;
+    const measure = () => setIndicator({ left: el.offsetLeft, width: el.offsetWidth, ready: true });
+    measure();
+    // Re-measure when the buttons change size (e.g. the web font finishes loading after the first
+    // paint) so the highlight never ends up narrower than the active label.
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(measure);
+    ro.observe(cont);
+    ro.observe(el);
+    return () => ro.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, options.length]);
 

@@ -6,12 +6,14 @@ import { Segmented, PopoverButton, CH, TT, useCountUp, MiniBars, StatCard, Panel
 import {
   IconChevronDown, IconInbox,
   IconMenu, IconChevronLeft, IconGrid, IconUser, IconGem,
-  IconLayers, IconTrendingUp, IconShieldCheck, IconCalendar, IconX, IconSearch, IconUsers, IconLogOut,
+  IconLayers, IconTrendingUp, IconShieldCheck, IconCalendar, IconX, IconSearch, IconUsers, IconLogOut, IconPackage,
 } from "./icons.jsx";
 import { loadUiSession, saveUiSession } from "./sessionPersistence.js";
 import { useSession } from "./auth/session.js";
 import FooterTrigger from "./analytics/FooterTrigger.jsx";
 import InventoryDashboard from "./inventory/InventoryDashboard.jsx";
+import AccStoreDashboard from "./accStore/AccStoreDashboard.jsx";
+import { ACC_REPORTS, ACC_NAV_KEYS, accReportByNav } from "./accStore/accStoreConfig.js";
 import { isDataDateBehind } from "./dataFreshness.js";
 
 const METALS = ["Gold","Silver","Platinum","Other"];
@@ -422,26 +424,39 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
   // (/admin). The server enforces this too; here it just hides the menu item.
   const canInventory = Boolean(session?.inventoryAccess);
   const navSections = NAV_SECTIONS.filter((s) => s.key !== INVENTORY_KEY || canInventory);
+  // ACC STORE REPORT: likewise only for the admin and users the admin gave access to.
+  const canAcc = Boolean(session?.accStoreAccess);
   const [activeSection, setActiveSection] = useState(() => {
     const saved = savedUi.activeSection ?? "overview";
-    return saved === INVENTORY_KEY && !canInventory ? "overview" : saved;
+    if (saved === INVENTORY_KEY && !canInventory) return "overview";
+    if (ACC_NAV_KEYS.includes(saved) && !canAcc) return "overview";
+    return saved;
   });
   const sectionRefs = { overview: useRef(null), casting: useRef(null), funnel: useRef(null), partymix: useRef(null) };
 
+  // ACC STORE REPORT: its own pages (one per report), a picked report date (null = newest) that
+  // survives a page refresh, the shown date for the header, and whether its submenu is open.
+  const [accDate, setAccDate] = useState(savedUi.accDate ?? null);
+  const [accInfo, setAccInfo] = useState(null);
+  const [accOpen, setAccOpen] = useState(() => ACC_NAV_KEYS.includes(savedUi.activeSection));
+
   // Persist filter/UI state on every change so a refresh restores it exactly.
   useEffect(() => {
-    saveUiSession({ customer, cat, metal, sidebarCollapsed, activeSection });
-  }, [customer, cat, metal, sidebarCollapsed, activeSection]);
+    saveUiSession({ customer, cat, metal, sidebarCollapsed, activeSection, accDate });
+  }, [customer, cat, metal, sidebarCollapsed, activeSection, accDate]);
 
   const onInventory = canInventory && activeSection === INVENTORY_KEY;
-  // Section to scroll to once the production page has re-rendered (when coming back from inventory).
+  const onAcc = canAcc && ACC_NAV_KEYS.includes(activeSection);
+  const onOwnPage = onInventory || onAcc; // the production sections aren't mounted on these pages
+  // Section to scroll to once the production page has re-rendered (when coming back from another page).
   const pendingScrollRef = useRef(null);
 
   const goToSection = (key) => {
     setActiveSection(key);
-    if (key === INVENTORY_KEY) {
+    if (key === INVENTORY_KEY || ACC_NAV_KEYS.includes(key)) {
       window.scrollTo({ top: 0, behavior: "auto" });
-    } else if (onInventory) {
+      if (ACC_NAV_KEYS.includes(key)) setAccOpen(true);
+    } else if (onOwnPage) {
       // The production sections aren't mounted yet — scroll after they render.
       pendingScrollRef.current = key;
     } else {
@@ -450,13 +465,19 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
     if (window.innerWidth < 768) setSidebarCollapsed(true);
   };
 
+  // ACC STORE REPORT menu item: opens/closes its submenu (a collapsed sidebar opens up first).
+  const toggleAccMenu = () => {
+    if (sidebarCollapsed) { setSidebarCollapsed(false); setAccOpen(true); return; }
+    setAccOpen((v) => !v);
+  };
+
   useLayoutEffect(() => {
     const key = pendingScrollRef.current;
-    if (!key || onInventory) return;
+    if (!key || onOwnPage) return;
     pendingScrollRef.current = null;
     sectionRefs[key]?.current?.scrollIntoView({ behavior: "auto", block: "start" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onInventory]);
+  }, [onOwnPage]);
 
   // On restore after a refresh, jump straight to whichever section was active before —
   // keeps the sidebar highlight and the visible content in sync. Runs once on mount only.
@@ -502,6 +523,29 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
             );
           })}
 
+          {/* ACC STORE REPORT: a group with three report pages (submenu) — only with access */}
+          {canAcc && (<>
+          <div className={`sidebar-navitem${onAcc && (sidebarCollapsed || !accOpen) ? " active" : ""}`} onClick={toggleAccMenu}
+            role="button" aria-expanded={accOpen && !sidebarCollapsed} title={sidebarCollapsed ? "ACC STORE REPORT" : undefined}
+            style={onAcc && accOpen && !sidebarCollapsed ? { color:"var(--primary-dk)" } : undefined}>
+            <IconPackage width={16} height={16} style={{ flex:"none" }} />
+            {!sidebarCollapsed && (<>
+              <span style={{ flex:1, minWidth:0, overflow:"hidden", textOverflow:"ellipsis" }}>ACC STORE REPORT</span>
+              <IconChevronDown width={13} height={13} style={{ flex:"none", transform: accOpen ? "rotate(180deg)" : "none", transition:"transform .2s ease" }} />
+            </>)}
+          </div>
+          {accOpen && !sidebarCollapsed && ACC_REPORTS.map((r) => {
+            const SubIcon = r.icon;
+            return (
+              <div key={r.nav} className={`sidebar-navitem${activeSection === r.nav ? " active" : ""}`}
+                onClick={() => goToSection(r.nav)} style={{ paddingLeft:34, fontSize:12.5, fontWeight:700 }}>
+                <SubIcon width={15} height={15} style={{ flex:"none" }} />
+                <span>{r.label}</span>
+              </div>
+            );
+          })}
+          </>)}
+
           {/* Admin only: who can sign in, and who may open Diamond & LGD Inventory */}
           {session?.isAdmin && (<>
             {!sidebarCollapsed && <div className="sidebar-section-title">Admin</div>}
@@ -528,9 +572,14 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
               </button>
               <div style={{ minWidth:0, maxWidth:"100%" }}>
                 <h1 style={{ margin:0, fontFamily:"'Fraunces',serif", fontWeight:700, fontSize:"clamp(16px,4.5vw,21px)", color:C.text, letterSpacing:"-.01em", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
-                  {onInventory ? <>Diamond &amp; LGD Inventory WIP 1</> : <>Production &amp; Casting Dashboard</>}
+                  {onInventory ? <>Diamond &amp; LGD Inventory WIP 1</> : onAcc ? <>ACC Store Report</> : <>Production &amp; Casting Dashboard</>}
                 </h1>
-                {onInventory ? (
+                {onAcc ? (
+                  <div style={{ fontSize:12, color:"var(--primary-dk)", fontWeight:700, marginTop:2, wordBreak:"break-word" }}>
+                    {(accReportByNav(activeSection) || ACC_REPORTS[0]).title}
+                    {accInfo && <span style={{ fontWeight:600 }}> · Report date {accInfo.long}</span>}
+                  </div>
+                ) : onInventory ? (
                   <div style={{ fontSize:12, color:"var(--primary-dk)", fontWeight:700, marginTop:2, wordBreak:"break-word" }}>
                     {invReport ? (<>
                       Report as on {invReport.reportDate}
@@ -574,7 +623,9 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
 
         <div style={{ padding:"22px clamp(14px,4vw,26px) 44px", maxWidth:"100%" }}>
           {/* ---------- Diamond & LGD Inventory: its own page, independent of the production data ---------- */}
-          {onInventory ? <InventoryDashboard onReport={setInvReport} /> : (<>
+          {onInventory ? <InventoryDashboard onReport={setInvReport} />
+            : onAcc ? <AccStoreDashboard nav={activeSection} onNav={goToSection} date={accDate} onDateChange={setAccDate} onInfo={setAccInfo} />
+            : (<>
           {/* ---------- Filters ---------- */}
           <div className="card animate-in" style={{ padding:"14px clamp(12px,4vw,18px)", marginBottom:20, borderRadius:18, display:"flex", flexWrap:"wrap", alignItems:"center", gap:16 }}>
             <div style={{ display:"flex", alignItems:"center", gap:9, minWidth:0, maxWidth:"100%" }}>

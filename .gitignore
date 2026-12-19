@@ -19,3 +19,6 @@ excel/~$*.xls
 excel/*.xls
 excel/*.xlsx
 excel/*.xlsm
+
+# ACC STORE REPORT daily Excel exports (company figures) - read by the dashboard, never committed.
+/ACC STORE REPORT/

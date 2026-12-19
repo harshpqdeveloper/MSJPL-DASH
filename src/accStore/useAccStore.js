@@ -1,0 +1,158 @@
+// Loads the ACC STORE REPORT data from the local data service (/api/acc-store/*).
+//
+// `date` is the date the user picked (DD-MM-YYYY), or null to follow the newest folder. While
+// following, a new day folder is picked up automatically (dates are re-checked every minute);
+// a picked older date stays put. The selected day's three reports are re-read every minute too,
+// so a re-exported file shows up without a reload. Figures are cleared when the date changes, so
+// one day's numbers are never shown under another day's label.
+//
+// Access is per user (lib/sectionLock.js, set by the admin on /admin): without access the server
+// answers 403 { noAccess } -> gate "noaccess"; with access but before the user's own ACC password
+// is entered, 403 { locked } -> gate "locked". No figures are kept while gated. unlock() / lock().
+import { useState, useEffect, useCallback, useRef } from "react";
+import { useSession } from "../auth/session.js";
+
+const POLL_MS = 60_000;
+export const ACC_NOT_HERE = "ACC STORE REPORT is read from the ACC STORE REPORT folder on the office server, so it's available only when the dashboard is opened from the office server (npm run dev / npm run preview).";
+
+const EMPTY_REPORT = { status: "idle", data: null, error: "", syncedAt: null, forDate: null };
+
+// Shared fetch: 401 -> signed out; a non-JSON answer means this server has no ACC data service
+// (e.g. the website), which is reported as `notHere`; 403 locked / noAccess come back as `gate`.
+async function getJson(url, expired) {
+  let res;
+  try {
+    res = await fetch(url, { cache: "no-store" });
+  } catch {
+    return { error: "Could not reach the dashboard server." };
+  }
+  if (res.status === 401) { expired(); return { error: "Signed out", signedOut: true }; }
+  const body = await res.json().catch(() => null);
+  if (!body) return { error: ACC_NOT_HERE, notHere: true };
+  if (res.status === 403 && (body.locked || body.noAccess)) return { gate: body.noAccess ? "noaccess" : "locked", error: body.error };
+  if (!res.ok || body.found === false) return { error: body.error || `Request failed (${res.status}).`, body };
+  return { body };
+}
+
+export function useAccStore({ date, onDateChange }) {
+  const { expired } = useSession();
+  const [datesState, setDatesState] = useState({ status: "loading", dates: [], latest: null, folder: null, error: "", notHere: false, gate: null });
+  const [reportState, setReportState] = useState(EMPTY_REPORT);
+  const [refreshing, setRefreshing] = useState(false);
+  const reqId = useRef(0);
+
+  // Locked or no access: forget every figure and show the gate.
+  const closeGate = useCallback((gate, error) => {
+    reqId.current++; // drop any report request still in flight
+    setReportState(EMPTY_REPORT);
+    setDatesState({ status: "gate", dates: [], latest: null, folder: null, error: error || "", notHere: false, gate });
+  }, []);
+
+  const loadDates = useCallback(async (fresh = false) => {
+    const r = await getJson(`/api/acc-store/dates${fresh ? "?fresh=1" : ""}`, expired);
+    if (r.signedOut) return;
+    if (r.gate) { closeGate(r.gate, r.error); return; }
+    if (r.error) {
+      setDatesState((s) => ({ ...s, status: "error", error: r.error, notHere: Boolean(r.notHere), gate: null, folder: r.body?.folder || s.folder }));
+      return;
+    }
+    setDatesState({ status: "ok", dates: r.body.dates, latest: r.body.latest, folder: r.body.folder, error: "", notHere: false, gate: null });
+  }, [expired, closeGate]);
+
+  // The date shown: the picked one if it still exists, else the newest.
+  const effectiveDate = datesState.status === "ok"
+    ? (date && datesState.dates.some((d) => d.date === date) ? date : datesState.latest)
+    : null;
+
+  const loadReport = useCallback(async (d, fresh = false) => {
+    if (!d) return;
+    const id = ++reqId.current;
+    setReportState((s) => (s.forDate === d ? { ...s, status: s.data ? s.status : "loading" } : { status: "loading", data: null, error: "", syncedAt: null, forDate: d }));
+    const r = await getJson(`/api/acc-store/report?date=${encodeURIComponent(d)}${fresh ? "&fresh=1" : ""}`, expired);
+    if (id !== reqId.current || r.signedOut) return; // a newer request superseded this one
+    if (r.gate) { closeGate(r.gate, r.error); return; }
+    if (r.error) {
+      setReportState((s) => ({ ...s, status: "error", error: r.error, forDate: d, data: s.forDate === d ? s.data : null }));
+      return;
+    }
+    setReportState({ status: "ok", data: r.body, error: "", syncedAt: new Date().toISOString(), forDate: d });
+  }, [expired, closeGate]);
+
+  useEffect(() => {
+    loadDates();
+    const t = setInterval(() => loadDates(), POLL_MS);
+    return () => clearInterval(t);
+  }, [loadDates]);
+
+  useEffect(() => {
+    if (!effectiveDate) return undefined;
+    loadReport(effectiveDate);
+    const t = setInterval(() => loadReport(effectiveDate), POLL_MS);
+    return () => clearInterval(t);
+  }, [effectiveDate, loadReport]);
+
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await loadDates(true);
+      if (effectiveDate) await loadReport(effectiveDate, true);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadDates, loadReport, effectiveDate]);
+
+  // Returns "" on success, otherwise the message to show under the password box.
+  const unlock = useCallback(async (password) => {
+    try {
+      const res = await fetch("/api/acc-store/unlock", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }),
+      });
+      if (res.status === 401) { expired(); return ""; } // signed out meanwhile
+      const body = await res.json().catch(() => ({}));
+      if (body.noAccess) { closeGate("noaccess", body.error); return ""; } // access was removed meanwhile
+      if (!res.ok) return body.error || "Could not unlock. Please try again.";
+      setDatesState((s) => ({ ...s, status: "loading", gate: null, error: "" }));
+      await loadDates();
+      return "";
+    } catch {
+      return "Could not reach the server.";
+    }
+  }, [expired, closeGate, loadDates]);
+
+  const lock = useCallback(async () => {
+    closeGate("locked");
+    try { await fetch("/api/acc-store/lock", { method: "POST" }); } catch { /* the next check re-asks the server */ }
+    await loadDates();
+  }, [closeGate, loadDates]);
+
+  // Picking the newest date means "follow the newest" again.
+  const selectDate = useCallback((d) => onDateChange(d === datesState.latest ? null : d), [onDateChange, datesState.latest]);
+
+  // green ok · yellow partial (a report missing or unreadable) · red failed · loading · gate
+  const data = reportState.forDate === effectiveDate ? reportState.data : null;
+  let status = "loading";
+  if (datesState.status === "gate") status = datesState.gate;
+  else if (datesState.status === "error") status = "failed";
+  else if (data) status = Object.values(data.reports).every((x) => x.status === "ok") ? "ok" : "partial";
+  else if (reportState.status === "error") status = "failed";
+
+  return {
+    status,
+    gate: datesState.gate,
+    error: datesState.status === "error" || datesState.status === "gate" ? datesState.error : reportState.status === "error" ? reportState.error : "",
+    notHere: datesState.notHere,
+    dates: datesState.dates,
+    latest: datesState.latest,
+    folder: datesState.folder,
+    following: !date || date === datesState.latest,
+    effectiveDate,
+    data,
+    syncedAt: reportState.forDate === effectiveDate ? reportState.syncedAt : null,
+    staleError: data && reportState.status === "error" ? reportState.error : "",
+    refreshing,
+    refresh,
+    selectDate,
+    unlock,
+    lock,
+  };
+}

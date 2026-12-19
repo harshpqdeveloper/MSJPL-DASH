@@ -4,6 +4,7 @@ import { excelFolderPlugin } from "./vite-excel-plugin.js";
 import { analyticsApiPlugin } from "./vite-analytics-plugin.js";
 import { authApiPlugin } from "./vite-auth-plugin.js";
 import { inventoryReportPlugin } from "./vite-inventory-plugin.js";
+import { accStoreReportPlugin } from "./vite-acc-store-plugin.js";
 
 // base: "./" lets the built app be served from any folder/path.
 // host: true exposes the dev & preview servers on the local network (0.0.0.0).
@@ -15,13 +16,13 @@ export default defineConfig(({ mode }) => {
   Object.assign(process.env, loadEnv(mode, process.cwd(), ""));
 
   return {
-    plugins: [react(), excelFolderPlugin(), analyticsApiPlugin(), authApiPlugin(), inventoryReportPlugin()],
+    plugins: [react(), excelFolderPlugin(), analyticsApiPlugin(), authApiPlugin(), inventoryReportPlugin(), accStoreReportPlugin()],
     base: "./",
-    // excel/ is read directly by excelFolderPlugin on each request, not via HMR, so it
-    // doesn't need to be watched. Watching it is actively harmful: Excel drops short-lived
-    // temp files there while saving (e.g. a random-named lock file with no extension), and
-    // an EBUSY error on one of those crashes the whole dev server's file watcher.
-    server: { host: true, port: 5173, watch: { ignored: ["**/excel/**"] } },
+    // excel/ and ACC STORE REPORT/ are read directly by their plugins on each request, not via
+    // HMR, so they don't need to be watched. Watching them is actively harmful: Excel drops
+    // short-lived temp files there while saving (e.g. a random-named lock file with no
+    // extension), and an EBUSY error on one of those crashes the whole dev server's file watcher.
+    server: { host: true, port: 5173, watch: { ignored: ["**/excel/**", "**/ACC STORE REPORT/**"] } },
     preview: { host: true, port: 8080 },
   };
 });

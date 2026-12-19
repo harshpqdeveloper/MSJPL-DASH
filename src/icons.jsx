@@ -116,6 +116,22 @@ export const IconFlask = (p) => (
 export const IconPlane = (p) => (
   <svg {...base} {...p}><path d="M2 22h20" /><path d="M6.4 17.4 4 17l-2-4 1.1-.6a2 2 0 0 1 1.8 0l.2.1a2 2 0 0 0 1.8 0L8 12 5 6l.9-.5a2 2 0 0 1 2.1.2l4 3a2 2 0 0 0 2.1.2l4.2-2.1a2.4 2.4 0 0 1 1.7-.2L21 7a1.4 1.4 0 0 1 .9 2l-.4.8a2.4 2.4 0 0 1-1.1 1.1L7.6 17.2a2 2 0 0 1-1.2.2Z" /></svg>
 );
+// ACC STORE REPORT: package (menu group), ledger, receipt in, consumption out, printer (PDF).
+export const IconPackage = (p) => (
+  <svg {...base} {...p}><path d="m7.5 4.3 9 5.2" /><path d="M21 8 12 3 3 8v8l9 5 9-5Z" /><path d="m3.3 7.6 8.7 5 8.7-5" /><path d="M12 22V12.6" /></svg>
+);
+export const IconBook = (p) => (
+  <svg {...base} {...p}><path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6.5A2.5 2.5 0 0 0 4 21.5v-2" /><path d="M8 7h8" /><path d="M8 11h6" /></svg>
+);
+export const IconArrowDownToBox = (p) => (
+  <svg {...base} {...p}><path d="M12 3v11" /><path d="m7.5 9.5 4.5 4.5 4.5-4.5" /><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" /></svg>
+);
+export const IconArrowUpFromBox = (p) => (
+  <svg {...base} {...p}><path d="M12 14V3" /><path d="m7.5 7.5 4.5-4.5 4.5 4.5" /><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" /></svg>
+);
+export const IconPrinter = (p) => (
+  <svg {...base} {...p}><path d="M6 9V2h12v7" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" rx="1" /></svg>
+);
 export const IconInfo = (p) => (
   <svg {...base} {...p}><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></svg>
 );

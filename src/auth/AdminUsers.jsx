@@ -1,6 +1,7 @@
 // /admin — the admin adds dashboard users (ID + password), resets passwords and removes users,
-// decides per user who may open Diamond & LGD Inventory (each with their own inventory
-// password), and can give other users admin rights. Passwords are shown exactly once, right after they are created or reset; the server
+// decides per user who may open Diamond & LGD Inventory and ACC STORE REPORT (each with their own
+// password for that section), and can give other users admin rights. Passwords are shown exactly once,
+// right after they are created or reset; the server
 // only keeps a hash.
 import React, { useCallback, useEffect, useState } from "react";
 import logoSmall from "../assets/logo-small.png";
@@ -17,6 +18,13 @@ function generatePassword(length = 10) {
 }
 
 const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { day:"2-digit", month:"short", year:"numeric", hour:"numeric", minute:"2-digit" }) : "—");
+
+// Protected sections the admin gives per-user access to (server side: SECTIONS in lib/userAuth.js).
+// Each user given access has their own password for that section.
+const SECTION_UI = {
+  inventory: { name: "Diamond & LGD Inventory", short: "Inventory", page: "the Diamond & LGD Inventory page" },
+  accStore: { name: "ACC STORE REPORT", short: "ACC Store Report", page: "the ACC STORE REPORT pages" },
+};
 
 export default function AdminUsers() {
   const { session, logout, expired } = useSession();
@@ -86,15 +94,17 @@ export default function AdminUsers() {
     }
   };
 
-  // Diamond & LGD Inventory access: give (or reset) = a new inventory password for that user.
-  const setInventory = async (username, kind) => {
+  // Protected-section access (Diamond & LGD Inventory, ACC STORE REPORT): give (or reset) = a new
+  // section password for that user.
+  const setSectionAccess = async (section, username, reset) => {
+    const ui = SECTION_UI[section];
     const typed = window.prompt(
-      `${kind === "inv-added" ? "Give" : "Reset"} Diamond & LGD Inventory access for "${username}".\n\n` +
-      "Type their inventory password, or leave it blank to generate one:", "");
+      `${reset ? "Reset" : "Give"} ${ui.name} access for "${username}".\n\n` +
+      `Type their ${ui.short} password, or leave it blank to generate one:`, "");
     if (typed === null) return; // cancelled
     setBusy(true);
     try {
-      showCredentials(await call("POST", { username, password: typed.trim() || undefined }, "/api/auth/access"), kind);
+      showCredentials({ ...(await call("POST", { username, section, password: typed.trim() || undefined }, "/api/auth/access")), section }, reset ? "section-reset" : "section-added");
       await refresh();
     } catch (err) {
       window.alert(err.message);
@@ -103,12 +113,13 @@ export default function AdminUsers() {
     }
   };
 
-  const removeInventory = async (username) => {
-    if (!window.confirm(`Remove Diamond & LGD Inventory access for "${username}"? They will no longer see that page.`)) return;
+  const removeSectionAccess = async (section, username) => {
+    const ui = SECTION_UI[section];
+    if (!window.confirm(`Remove ${ui.name} access for "${username}"? They will no longer see ${ui.page}.`)) return;
     setBusy(true);
     try {
-      await call("DELETE", { username }, "/api/auth/access");
-      if (created?.username === username && created.kind.startsWith("inv")) setCreated(null);
+      await call("DELETE", { username, section }, "/api/auth/access");
+      if (created?.username === username && created.section === section) setCreated(null);
       await refresh();
     } catch (err) {
       window.alert(err.message);
@@ -120,7 +131,7 @@ export default function AdminUsers() {
   // Admin rights for a dashboard user (nobody can change their own — the server refuses that too).
   const setAdmin = async (username, makeAdmin) => {
     const question = makeAdmin
-      ? `Make "${username}" an admin?\n\nThey will be able to add and remove users, reset passwords, give or remove Diamond & LGD Inventory access, and make other users admins. They also open Diamond & LGD Inventory without an inventory password.`
+      ? `Make "${username}" an admin?\n\nThey will be able to add and remove users, reset passwords, give or remove Diamond & LGD Inventory and ACC STORE REPORT access, and make other users admins. They also open both sections without their passwords.`
       : `Remove admin rights from "${username}"? They stay a normal dashboard user.`;
     if (!window.confirm(question)) return;
     setBusy(true);
@@ -148,11 +159,14 @@ export default function AdminUsers() {
     }
   };
 
-  const isInv = Boolean(created && created.kind.startsWith("inv"));
-  const shareText = created && (isInv
-    ? `Diamond & LGD Inventory\nLink: ${window.location.origin}\nID: ${created.username}\nInventory password: ${created.password}\n(Sign in with your normal ID and password first, then enter this on the Diamond & LGD Inventory page.)`
+  const sectionUi = created && created.section ? SECTION_UI[created.section] : null; // a section password was just set
+  const isInv = Boolean(sectionUi);
+  const shareText = created && (sectionUi
+    ? `${sectionUi.name}\nLink: ${window.location.origin}\nID: ${created.username}\n${sectionUi.short} password: ${created.password}\n(Sign in with your normal ID and password first, then enter this on ${sectionUi.page}.)`
     : `Production & Casting Dashboard\nLink: ${window.location.origin}\nID: ${created.username}\nPassword: ${created.password}`);
-  const createdTitle = created && ({ added: "User added", reset: "Password reset", "inv-added": "Diamond & LGD Inventory access given", "inv-reset": "Inventory password reset" })[created.kind];
+  const createdTitle = created && (sectionUi
+    ? (created.kind === "section-added" ? `${sectionUi.name} access given` : `${sectionUi.short} password reset`)
+    : ({ added: "User added", reset: "Password reset" })[created.kind]);
   const copy = async () => {
     try { await navigator.clipboard.writeText(shareText); setCopied(true); } catch { setCopied(false); }
   };
@@ -215,10 +229,10 @@ export default function AdminUsers() {
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"auto 1fr", gap:"6px 14px", fontSize:14, margin:"12px 0 14px" }}>
                 <span style={{ color:C.mut }}>ID</span><b style={{ fontFamily:"ui-monospace,monospace", wordBreak:"break-all" }}>{created.username}</b>
-                <span style={{ color:C.mut }}>{isInv ? "Inventory password" : "Password"}</span><b style={{ fontFamily:"ui-monospace,monospace", wordBreak:"break-all" }}>{created.password}</b>
+                <span style={{ color:C.mut }}>{isInv ? `${sectionUi.short} password` : "Password"}</span><b style={{ fontFamily:"ui-monospace,monospace", wordBreak:"break-all" }}>{created.password}</b>
               </div>
-              {isInv && <div style={{ fontSize:12, color:C.mut, marginBottom:12 }}>They sign in with their normal ID and password, then enter this inventory password on the Diamond &amp; LGD Inventory page.</div>}
-              <button type="button" className="btn btn-primary" onClick={copy}>{copied ? "Copied ✓" : isInv ? "Copy ID & inventory password" : "Copy ID & password"}</button>
+              {isInv && <div style={{ fontSize:12, color:C.mut, marginBottom:12 }}>They sign in with their normal ID and password, then enter this {sectionUi.short} password on {sectionUi.page}.</div>}
+              <button type="button" className="btn btn-primary" onClick={copy}>{copied ? "Copied ✓" : isInv ? `Copy ID & ${sectionUi.short} password` : "Copy ID & password"}</button>
             </div>
           )}
         </Panel>
@@ -229,8 +243,8 @@ export default function AdminUsers() {
             Main admin login (<b>{mainAdmin || "set on the server"}</b>) is set on the server and can't be changed here.
             Users with <b>admin rights</b> can manage users and access too.
             <br />
-            <b>Diamond &amp; LGD Inventory</b> is visible only to users given access below — each with their own inventory
-            password, asked after their normal sign-in. The admin always has access.
+            <b>Diamond &amp; LGD Inventory</b> and <b>ACC STORE REPORT</b> are visible only to users given access below — each
+            with their own password for that section, asked after their normal sign-in. Admins always have access.
           </div>
           {loadError && <div style={{ fontSize:12.5, color:"var(--danger-dk)", marginBottom:12 }}>{loadError}</div>}
           {users === null && !loadError && <div className="shimmer-bar" style={{ width:160 }} />}
@@ -245,7 +259,7 @@ export default function AdminUsers() {
               <div className="table-scroll">
                 <table style={{ fontSize:12.5 }}>
                   <thead><tr style={{ fontSize:10.5, textTransform:"uppercase", letterSpacing:".05em" }}>
-                    <th style={th}>ID</th><th style={th}>Added</th><th style={th}>Password set</th><th style={th}>Diamond &amp; LGD Inventory access</th><th style={th}>Admin rights</th><th style={{ ...th, textAlign:"right" }}>Login</th>
+                    <th style={th}>ID</th><th style={th}>Added · password set</th><th style={th}>Diamond &amp; LGD Inventory access</th><th style={th}>ACC STORE REPORT access</th><th style={th}>Admin rights</th><th style={{ ...th, textAlign:"right" }}>Login</th>
                   </tr></thead>
                   <tbody>
                     {users.map((u) => (
@@ -253,26 +267,41 @@ export default function AdminUsers() {
                         <td style={{ ...td, fontWeight:700, color:"var(--primary-dk)" }}>
                           {u.username}{u.username === session.username && <span style={{ fontWeight:600, color:C.mut }}> (you)</span>}
                         </td>
-                        <td style={td}>{fmtDate(u.createdAt)}</td>
-                        <td style={td}>{fmtDate(u.passwordSetAt)}</td>
                         <td style={td}>
-                          {/* Diamond & LGD Inventory: status + its own buttons */}
-                          <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
-                            {u.inventoryAccess ? (<>
-                              <span className="pill-soft" style={{ background:"rgba(34,197,94,.12)", color:"var(--success-dk)" }} title={`Inventory password set ${fmtDate(u.inventorySetAt)}`}>
-                                <span className="dot" style={{ background:"var(--success)" }} />Access
-                              </span>
-                              <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setInventory(u.username, "inv-reset")}
-                                title="Give this user a new inventory password">New password</button>
-                              <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => removeInventory(u.username)}
-                                title="Hide Diamond & LGD Inventory from this user">Remove access</button>
-                            </>) : (<>
-                              <span className="pill-soft" style={{ background:"var(--panel-2)", color:C.mut, border:`1px solid ${C.line}` }}>No access</span>
-                              <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setInventory(u.username, "inv-added")}
-                                title="Let this user open Diamond & LGD Inventory with their own password">Give access</button>
-                            </>)}
-                          </div>
+                          <div>{fmtDate(u.createdAt)}</div>
+                          <div style={{ fontSize:11.5, color:C.mut, marginTop:2 }}>password {fmtDate(u.passwordSetAt)}</div>
                         </td>
+                        {Object.keys(SECTION_UI).map((section) => {
+                          const ui = SECTION_UI[section];
+                          const has = Boolean(u[`${section}Access`]);
+                          return (
+                            <td key={section} style={td}>
+                              {/* one protected section: status + its own buttons */}
+                              <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+                                {u.isAdmin && (
+                                  <span className="pill-soft" style={{ background:"rgba(124,58,237,.12)", color:"var(--primary-dk)" }} title="Admins open this section without a section password">
+                                    <span className="dot" style={{ background:"var(--primary-1)" }} />Admin · always
+                                  </span>
+                                )}
+                                {has ? (<>
+                                  {!u.isAdmin && (
+                                    <span className="pill-soft" style={{ background:"rgba(34,197,94,.12)", color:"var(--success-dk)" }} title={`${ui.short} password set ${fmtDate(u[`${section}SetAt`])}`}>
+                                      <span className="dot" style={{ background:"var(--success)" }} />Access
+                                    </span>
+                                  )}
+                                  <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setSectionAccess(section, u.username, true)}
+                                    title={`Give this user a new ${ui.short} password`}>New password</button>
+                                  <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => removeSectionAccess(section, u.username)}
+                                    title={`Hide ${ui.name} from this user`}>Remove access</button>
+                                </>) : (<>
+                                  {!u.isAdmin && <span className="pill-soft" style={{ background:"var(--panel-2)", color:C.mut, border:`1px solid ${C.line}` }}>No access</span>}
+                                  <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setSectionAccess(section, u.username, false)}
+                                    title={`Let this user open ${ui.name} with their own password`}>Give access</button>
+                                </>)}
+                              </div>
+                            </td>
+                          );
+                        })}
                         <td style={td}>
                           <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
                             {u.isAdmin ? (<>
