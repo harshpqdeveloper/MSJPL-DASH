@@ -303,7 +303,9 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
   // more — App.jsx re-checks the Excel every few seconds and the inventory page every minute.
   const [invReport, setInvReport] = useState(null);
 
-  const [party, setParty] = useState(savedUi.party ?? "All");
+  // Top filter: by Customer (column "Customer", r.c) — the same grouping as the "Customer wise
+  // balance" chart. (It used to filter by Party; an old saved Party choice is ignored.)
+  const [customer, setCustomer] = useState(savedUi.customer ?? "All");
   const [cat, setCat] = useState(savedUi.cat ?? "All");
   const [metal, setMetal] = useState(savedUi.metal ?? "All");
 
@@ -314,16 +316,19 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
     return Object.keys(seen).sort((a, b) => seen[a] - seen[b]);
   }, [ROWS]);
 
-  const partyList = useMemo(() => {
-    const m = {}; ROWS.forEach((r) => (m[r.p] = (m[r.p] || 0) + r.bq));
+  // Customers, biggest balance first.
+  const customerList = useMemo(() => {
+    const m = {}; ROWS.forEach((r) => (m[r.c] = (m[r.c] || 0) + r.bq));
     return ["All", ...Object.entries(m).sort((a, b) => b[1] - a[1]).map((e) => e[0])];
   }, [ROWS]);
+  // A saved customer missing from a newer Excel file falls back to "All" instead of showing nothing.
+  const activeCustomer = customerList.includes(customer) ? customer : "All";
   const catList = useMemo(() => ["All", ...Array.from(new Set(ROWS.map((r) => r.cat)))], [ROWS]);
   const metalChips = useMemo(() => ["All", ...METALS.filter((me) => ROWS.some((r) => metalOf(r) === me))], [ROWS]);
 
   const rows = useMemo(() => ROWS.filter((r) =>
-    (party === "All" || r.p === party) && (cat === "All" || r.cat === cat) && (metal === "All" || metalOf(r) === metal)
-  ), [ROWS, party, cat, metal]);
+    (activeCustomer === "All" || r.c === activeCustomer) && (cat === "All" || r.cat === cat) && (metal === "All" || metalOf(r) === metal)
+  ), [ROWS, activeCustomer, cat, metal]);
 
   const k = useMemo(() => {
     const oq = rows.reduce((s, r) => s + r.oq, 0), bq = rows.reduce((s, r) => s + r.bq, 0);
@@ -387,7 +392,7 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
   const byPartyTotal = useMemo(() => byParty.reduce((s, c) => s + c.bq, 0), [byParty]);
 
   // Customer picked in that chart -> details popup. Same rows the customer's bar is built
-  // from (category + metal filters, not the Party filter), so the popup total matches the bar.
+  // from (category + metal filters, not the Customer filter), so the popup total matches the bar.
   const [selCustomer, setSelCustomer] = useState(null);
   const closeCustomer = useCallback(() => setSelCustomer(null), []);
   const customerLines = useMemo(() => (selCustomer == null ? [] : ROWS.filter((r) =>
@@ -425,8 +430,8 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
 
   // Persist filter/UI state on every change so a refresh restores it exactly.
   useEffect(() => {
-    saveUiSession({ party, cat, metal, sidebarCollapsed, activeSection });
-  }, [party, cat, metal, sidebarCollapsed, activeSection]);
+    saveUiSession({ customer, cat, metal, sidebarCollapsed, activeSection });
+  }, [customer, cat, metal, sidebarCollapsed, activeSection]);
 
   const onInventory = canInventory && activeSection === INVENTORY_KEY;
   // Section to scroll to once the production page has re-rendered (when coming back from inventory).
@@ -573,10 +578,10 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
           {/* ---------- Filters ---------- */}
           <div className="card animate-in" style={{ padding:"14px clamp(12px,4vw,18px)", marginBottom:20, borderRadius:18, display:"flex", flexWrap:"wrap", alignItems:"center", gap:16 }}>
             <div style={{ display:"flex", alignItems:"center", gap:9, minWidth:0, maxWidth:"100%" }}>
-              <span style={{ fontSize:11, color:C.mut, fontWeight:800, textTransform:"uppercase", letterSpacing:".05em", flex:"none" }}>Party</span>
+              <span style={{ fontSize:11, color:C.mut, fontWeight:800, textTransform:"uppercase", letterSpacing:".05em", flex:"none" }}>Customer</span>
               <div className="select-wrap" style={{ minWidth:0, maxWidth:"100%" }}>
-                <select value={party} onChange={(e) => setParty(e.target.value)}>
-                  {partyList.map((p) => (<option key={p} value={p}>{p === "All" ? "All parties" : p}</option>))}
+                <select value={activeCustomer} onChange={(e) => setCustomer(e.target.value)} aria-label="Customer">
+                  {customerList.map((c) => (<option key={c} value={c}>{c === "All" ? "All customers" : c}</option>))}
                 </select>
                 <IconChevronDown className="chev" />
               </div>
