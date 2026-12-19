@@ -140,6 +140,7 @@ function StatusBar({ acc, dayFolder, okCount, onLock }) {
       <div className="acc-meta">
         {acc.syncedAt && <>Last refreshed <b>{fmtTime(acc.syncedAt)}</b></>}
         {(dayFolder || acc.folder) && <>{acc.syncedAt ? " · " : ""}Source: <b title={dayFolder || acc.folder}>{shortPath(dayFolder || acc.folder)}</b></>}
+        {acc.data?.uploadedAt && <> · Uploaded from the office PC <b>{fmtDateTime(acc.data.uploadedAt)}</b></>}
       </div>
 
       <button type="button" className="btn btn-ghost" onClick={acc.refresh} disabled={acc.refreshing} title="Re-read the selected date's reports now">

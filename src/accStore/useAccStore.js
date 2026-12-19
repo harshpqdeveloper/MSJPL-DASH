@@ -1,4 +1,6 @@
-// Loads the ACC STORE REPORT data from the local data service (/api/acc-store/*).
+// Loads the A/C Store Report data from /api/acc-store/*. On the office server that reads the
+// ACC STORE REPORT folder directly; on the website it reads the copy the office PC uploads
+// (lib/accStoreCloud.js), and the report then carries `uploadedAt`.
 //
 // `date` is the date the user picked (DD-MM-YYYY), or null to follow the newest folder. While
 // following, a new day folder is picked up automatically (dates are re-checked every minute);
@@ -13,12 +15,12 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useSession } from "../auth/session.js";
 
 const POLL_MS = 60_000;
-export const ACC_NOT_HERE = "A/C Store Report is read from the ACC STORE REPORT folder on the office server, so it's available only when the dashboard is opened from the office server (npm run dev / npm run preview).";
+export const ACC_NOT_HERE = "The A/C Store Report service isn't responding right now. Please try again in a minute.";
 
 const EMPTY_REPORT = { status: "idle", data: null, error: "", syncedAt: null, forDate: null };
 
-// Shared fetch: 401 -> signed out; a non-JSON answer means this server has no ACC data service
-// (e.g. the website), which is reported as `notHere`; 403 locked / noAccess come back as `gate`.
+// Shared fetch: 401 -> signed out; a non-JSON answer means the ACC data service didn't answer
+// (not running / crashed), reported as `notHere`; 403 locked / noAccess come back as `gate`.
 async function getJson(url, expired) {
   let res;
   try {

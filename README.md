@@ -135,11 +135,20 @@ Excel / PDF export.
   `src/accStore/accStoreFormat.js` (plus the Excel format in `accStoreExport.js`).
 - **Exports:** Excel (Indian number format) and PDF (the browser's print dialog → *Save as PDF*),
   with only the approved columns, every category and the Grand Total.
-- **Runs inside the dashboard server** (`npm run dev` / `npm run preview`) — there's no separate data
-  service to start. It is **not** available on the Vercel website (the cloud can't read this PC's
-  folder); the page says so there.
+- **Office server:** runs inside the dashboard server (`npm run dev` / `npm run preview`) and reads
+  the folder directly — there's no separate data service to start.
+- **Website (Vercel):** the cloud can't read this PC's folder, so the office PC uploads each day's
+  **parsed figures** (not the Excel files, no PC paths) to the private Supabase bucket:
+  `<bucket>/acc-store/index.json` (the list of days) and `<bucket>/acc-store/days/DD-MM-YYYY.json`.
+  The upload runs with the inventory upload — `scripts\inventory-sync-task.vbs`, STEP 0 of every
+  morning AHK run (7, 8 and 9 am) — and only sends days whose figures changed; a day folder that is
+  deleted disappears from the website too. Last result: `logs\acc-store-sync.log`. Upload right
+  now: `npm run sync:acc-store -- --once` (without `--once` it keeps checking every minute). The
+  website shows when the shown day was uploaded; same `SUPABASE_URL` / `SUPABASE_SECRET_KEY` from
+  `.env` as the other syncs, same per-user access and passwords as on the office server.
 - Code: `lib/accStoreFile.js` (find + parse), `lib/accStoreApi.js` (`/api/acc-store/dates`, `/report`),
-  `vite-acc-store-plugin.js`, `src/accStore/`.
+  `vite-acc-store-plugin.js`, `lib/accStoreCloud.js` + `api/acc-store/[action].js` (website),
+  `scripts/sync-acc-store.mjs`, `src/accStore/`.
 
 ---
 
