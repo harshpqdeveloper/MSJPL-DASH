@@ -523,14 +523,14 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
             );
           })}
 
-          {/* ACC STORE REPORT: a group with three report pages (submenu) — only with access */}
+          {/* A/C Store Report (reads the ACC STORE REPORT folder): a group with three report pages (submenu) — only with access */}
           {canAcc && (<>
           <div className={`sidebar-navitem${onAcc && (sidebarCollapsed || !accOpen) ? " active" : ""}`} onClick={toggleAccMenu}
-            role="button" aria-expanded={accOpen && !sidebarCollapsed} title={sidebarCollapsed ? "ACC STORE REPORT" : undefined}
+            role="button" aria-expanded={accOpen && !sidebarCollapsed} title={sidebarCollapsed ? "A/C Store Report" : undefined}
             style={onAcc && accOpen && !sidebarCollapsed ? { color:"var(--primary-dk)" } : undefined}>
             <IconPackage width={16} height={16} style={{ flex:"none" }} />
             {!sidebarCollapsed && (<>
-              <span style={{ flex:1, minWidth:0, overflow:"hidden", textOverflow:"ellipsis" }}>ACC STORE REPORT</span>
+              <span style={{ flex:1, minWidth:0, overflow:"hidden", textOverflow:"ellipsis" }}>A/C Store Report</span>
               <IconChevronDown width={13} height={13} style={{ flex:"none", transform: accOpen ? "rotate(180deg)" : "none", transition:"transform .2s ease" }} />
             </>)}
           </div>
@@ -572,7 +572,7 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
               </button>
               <div style={{ minWidth:0, maxWidth:"100%" }}>
                 <h1 style={{ margin:0, fontFamily:"'Fraunces',serif", fontWeight:700, fontSize:"clamp(16px,4.5vw,21px)", color:C.text, letterSpacing:"-.01em", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
-                  {onInventory ? <>Diamond &amp; LGD Inventory WIP 1</> : onAcc ? <>ACC Store Report</> : <>Production &amp; Casting Dashboard</>}
+                  {onInventory ? <>Diamond &amp; LGD Inventory WIP 1</> : onAcc ? <>A/C Store Report</> : <>Production &amp; Casting Dashboard</>}
                 </h1>
                 {onAcc ? (
                   <div style={{ fontSize:12, color:"var(--primary-dk)", fontWeight:700, marginTop:2, wordBreak:"break-word" }}>

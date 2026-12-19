@@ -13,7 +13,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useSession } from "../auth/session.js";
 
 const POLL_MS = 60_000;
-export const ACC_NOT_HERE = "ACC STORE REPORT is read from the ACC STORE REPORT folder on the office server, so it's available only when the dashboard is opened from the office server (npm run dev / npm run preview).";
+export const ACC_NOT_HERE = "A/C Store Report is read from the ACC STORE REPORT folder on the office server, so it's available only when the dashboard is opened from the office server (npm run dev / npm run preview).";
 
 const EMPTY_REPORT = { status: "idle", data: null, error: "", syncedAt: null, forDate: null };
 
