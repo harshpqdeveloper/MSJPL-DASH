@@ -143,9 +143,9 @@ Excel / PDF export.
   The upload runs with the inventory upload — `scripts\inventory-sync-task.vbs`, STEP 0 of every
   morning AHK run (7, 8 and 9 am) — and only sends days whose figures changed; a day folder that is
   deleted disappears from the website too. Last result: `logs\acc-store-sync.log`. Upload right
-  now: `npm run sync:acc-store -- --once` (without `--once` it keeps checking every minute). The
-  website shows when the shown day was uploaded; same `SUPABASE_URL` / `SUPABASE_SECRET_KEY` from
-  `.env` as the other syncs, same per-user access and passwords as on the office server.
+  now: `npm run sync:acc-store -- --once` (without `--once` it keeps checking every minute). Same
+  `SUPABASE_URL` / `SUPABASE_SECRET_KEY` from `.env` as the other syncs, same per-user access and
+  passwords as on the office server.
 - Code: `lib/accStoreFile.js` (find + parse), `lib/accStoreApi.js` (`/api/acc-store/dates`, `/report`),
   `vite-acc-store-plugin.js`, `lib/accStoreCloud.js` + `api/acc-store/[action].js` (website),
   `scripts/sync-acc-store.mjs`, `src/accStore/`.

@@ -203,9 +203,22 @@ function InventoryLockScreen({ onUnlock }) {
   );
 }
 
-// Which report was read, when it was saved, and how the values were worked out.
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const dayText = (d) => `${String(d.getDate()).padStart(2, "0")} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; // same form as reportDate
+
+// "Report as of 20 Dec 2026, 11:48 pm": the report's date + the time the file was saved. A report
+// saved after midnight (the next day) shows that save day too, so the time is never misread.
+function reportAsOf(report) {
+  const savedAt = report.mtimeMs ? new Date(report.mtimeMs) : null;
+  if (!savedAt) return report.reportDate || "";
+  const time = savedAt.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+  const savedDay = dayText(savedAt);
+  if (!report.reportDate || savedDay === report.reportDate) return `${savedDay}, ${time}`;
+  return `${report.reportDate} · saved ${savedDay}, ${time}`;
+}
+
+// Which report was read, when, and how the values were worked out.
 function ReportSource({ report, warning, onLock }) {
-  const saved = report.mtimeMs ? new Date(report.mtimeMs).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : null;
   return (
     <div className="inv-source animate-in" role="note">
       <div className="icon-badge" style={{ width: 38, height: 38, borderRadius: 12, "--tint": "rgba(22,163,74,.12)", "--accent": "#15803D" }}>
@@ -214,9 +227,7 @@ function ReportSource({ report, warning, onLock }) {
       <div style={{ flex: 1, minWidth: 220 }}>
         <div className="inv-source-file">{report.fileName}</div>
         <div className="inv-source-meta">
-          Report as on {report.reportDate}{saved && <> · saved {saved}</>} · {report.syncedAt
-            ? <>synced from the office PC {new Date(report.syncedAt).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "numeric", minute: "2-digit" })}</>
-            : <>loaded automatically from the Auto_Report folder</>}
+          Report as of {reportAsOf(report)}
         </div>
       </div>
       <span className="inv-chip" title="The report's Value column is blank, so each stone line is valued at its Weight × Rate">Value = Weight × Rate</span>

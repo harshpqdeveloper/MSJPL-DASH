@@ -9,7 +9,7 @@ import {
   IconRefresh, IconSearch, IconDownload, IconPrinter, IconFileWarning, IconInbox, IconSpinner, IconPackage, IconLayers, IconChevronDown, IconLock,
 } from "../icons.jsx";
 import { ACC_REPORTS, accReportByNav } from "./accStoreConfig.js";
-import { fmtMoney, fmtMoneyCompact, CURRENCY_NOTE, fmtQty, fmtCount, fmtTime, fmtDateTime } from "./accStoreFormat.js";
+import { fmtMoney, fmtMoneyCompact, CURRENCY_NOTE, fmtQty, fmtCount, fmtDateTime } from "./accStoreFormat.js";
 import { useAccStore } from "./useAccStore.js";
 import { useSession } from "../auth/session.js";
 import { exportExcel, exportPdf } from "./accStoreExport.js";
@@ -21,8 +21,7 @@ const ACC_CSS = `
 .acc-bar{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap;padding:14px 18px;margin-bottom:16px;border-radius:18px}
 .acc-status{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:800;border-radius:999px;padding:5px 12px;white-space:nowrap}
 .acc-status .dot{width:9px;height:9px}
-.acc-meta{flex:1;min-width:220px;font-size:11.5px;font-weight:600;color:var(--mut);line-height:1.55;word-break:break-word}
-.acc-meta b{color:var(--text)}
+.acc-bar .acc-push{margin-left:auto}
 .acc-note{flex-basis:100%;font-size:12px;font-weight:700;border-radius:10px;padding:7px 11px}
 .acc-tabs{margin-bottom:18px;max-width:100%}
 .acc-kpis{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-bottom:16px}
@@ -69,10 +68,6 @@ function StateCard({ tone = "info", icon, title, children }) {
   );
 }
 
-// "C:\\…\\ACC STORE REPORT\\18-12-2026" -> "ACC STORE REPORT\\18-12-2026" (the full path shows on hover).
-const shortPath = (p) => String(p || "").split(/[\\/]/).filter(Boolean).slice(-2).join("\\");
-
-// Status · date picker · last refresh · source folder · Refresh.
 // Password screen shown in place of the module until the user enters their own ACC STORE REPORT
 // password (set for them by the admin on /admin) — same look as the inventory's.
 function AccLockScreen({ onUnlock }) {
@@ -111,7 +106,8 @@ function AccLockScreen({ onUnlock }) {
   );
 }
 
-function StatusBar({ acc, dayFolder, okCount, onLock }) {
+// Status · date picker · Refresh · Lock.
+function StatusBar({ acc, okCount, onLock }) {
   const look = STATUS_LOOK[acc.status];
   const missingNames = acc.data ? ACC_REPORTS.filter((r) => acc.data.reports[r.key].status !== "ok").map((r) => r.label) : [];
   const statusText = acc.status === "partial" ? `${okCount} of 3 reports loaded · not available: ${missingNames.join(", ")}` : look.text;
@@ -137,13 +133,7 @@ function StatusBar({ acc, dayFolder, okCount, onLock }) {
         </div>
       )}
 
-      <div className="acc-meta">
-        {acc.syncedAt && <>Last refreshed <b>{fmtTime(acc.syncedAt)}</b></>}
-        {(dayFolder || acc.folder) && <>{acc.syncedAt ? " · " : ""}Source: <b title={dayFolder || acc.folder}>{shortPath(dayFolder || acc.folder)}</b></>}
-        {acc.data?.uploadedAt && <> · Uploaded from the office PC <b>{fmtDateTime(acc.data.uploadedAt)}</b></>}
-      </div>
-
-      <button type="button" className="btn btn-ghost" onClick={acc.refresh} disabled={acc.refreshing} title="Re-read the selected date's reports now">
+      <button type="button" className="btn btn-ghost acc-push" onClick={acc.refresh} disabled={acc.refreshing} title="Re-read the selected date's reports now">
         <IconRefresh width={14} height={14} style={acc.refreshing ? { animation: "spin .8s linear infinite" } : undefined} /> Refresh
       </button>
       {onLock && ( /* admins open it without a password, so they get no Lock button */
@@ -361,7 +351,7 @@ export default function AccStoreDashboard({ nav, onNav, date, onDateChange, onIn
   return (
     <div className="acc-page">
       <style>{ACC_CSS}</style>
-      <StatusBar acc={acc} dayFolder={data && data.dayFolder} okCount={okCount} onLock={session?.isAdmin ? null : acc.lock} />
+      <StatusBar acc={acc} okCount={okCount} onLock={session?.isAdmin ? null : acc.lock} />
 
       <div className="acc-tabs">
         <Segmented options={ACC_REPORTS} value={def} getKey={(r) => r.nav} getLabel={(r) => r.label} onChange={(r) => onNav(r.nav)} />
