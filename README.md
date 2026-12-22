@@ -140,10 +140,16 @@ Excel / PDF export.
 - **Website (Vercel):** the cloud can't read this PC's folder, so the office PC uploads each day's
   **parsed figures** (not the Excel files, no PC paths) to the private Supabase bucket:
   `<bucket>/acc-store/index.json` (the list of days) and `<bucket>/acc-store/days/DD-MM-YYYY.json`.
-  The upload runs with the inventory upload — `scripts\inventory-sync-task.vbs`, STEP 0 of every
-  morning AHK run (7, 8 and 9 am) — and only sends days whose figures changed; a day folder that is
-  deleted disappears from the website too. Last result: `logs\acc-store-sync.log`. Upload right
-  now: `npm run sync:acc-store -- --once` (without `--once` it keeps checking every minute). Same
+  **Automatic:** the Windows scheduled task **"MSJPL ACC Store Sync"** (set up once with
+  `install-acc-store-sync-task.bat`) checks the folder **every minute** with no window
+  (`scripts\acc-store-sync-task.vbs`), also while the PC is locked, as long as this Windows user is
+  signed in. A new day folder or a re-saved report reaches the website within about a minute (the
+  open page picks it up on its next 1-minute check, or at once with **Refresh**). Only days whose
+  figures changed are sent; a brand-new folder waits until a report is in it, and a file still
+  being copied is retried on the next run; a day folder that is deleted disappears from the website
+  too. Last check: `logs\acc-store-sync.log`; every upload: `logs\acc-store-uploads.log`. Upload
+  right now by hand: `npm run sync:acc-store -- --once` (without `--once` it keeps checking every
+  minute in a window). Remove the task with `schtasks /Delete /TN "MSJPL ACC Store Sync" /F`. Same
   `SUPABASE_URL` / `SUPABASE_SECRET_KEY` from `.env` as the other syncs, same per-user access and
   passwords as on the office server.
 - Code: `lib/accStoreFile.js` (find + parse), `lib/accStoreApi.js` (`/api/acc-store/dates`, `/report`),
