@@ -583,8 +583,7 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
                   <div style={{ fontSize:12, color:"var(--primary-dk)", fontWeight:700, marginTop:2, wordBreak:"break-word" }}>
                     {invReport ? (<>
                       Report as on {invReport.reportDate}
-                      {/* Save date + time: the nightly report for a day is often saved just after midnight. */}
-                      {invReport.mtimeMs && <span style={{ fontWeight:600 }}> · saved {new Date(invReport.mtimeMs).toLocaleString("en-IN", { day:"2-digit", month:"short", hour:"numeric", minute:"2-digit" })}</span>}
+                      {/* The save time is shown on the report card below ("Report as of …"). */}
                     </>) : <>WIP &amp; advance export stone stock · weight (cts) · value ($)</>}
                   </div>
                 ) : meta.asOf && (
