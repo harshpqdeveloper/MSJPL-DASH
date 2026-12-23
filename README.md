@@ -155,9 +155,27 @@ Excel / PDF export.
   minute in a window). Remove the task with `schtasks /Delete /TN "MSJPL ACC Store Sync" /F`. Same
   `SUPABASE_URL` / `SUPABASE_SECRET_KEY` from `.env` as the other syncs, same per-user access and
   passwords as on the office server.
+- **Making the reports (Acc report program):** `Acc_Report_Automation.exe` drives Acc.exe on the
+  screen, so it **can't work while the PC is locked** (it fails in a couple of seconds). It is
+  started through **`run-acc-report-if-missing.bat`** (`scripts/run-acc-report.mjs`), which:
+  checks yesterday and the 2 days before and does nothing for a day that already has all three
+  reports (only the missing ones are made otherwise); skips at once when the PC is locked; always
+  starts the program with `run`, so it never waits for Enter; runs one copy at a time; and stops
+  trying a day after 3 failed attempts while unlocked (then run the Acc program by hand).
+  It is started from two places:
+  1. The JemmySoft automation (`%USERPROFILE%\Desktop\config\settings.json`) as its **last**
+     program: JemmyDashboard.exe → `sync-once.bat` → `run-acc-report-if-missing.bat`. A failed
+     program stops the rest of the list, so the website upload comes before the A/C step.
+  2. The Windows scheduled task **"MSJPL Acc Report Retry"** (set up once with
+     `install-acc-report-retry-task.bat`): when this user **unlocks the PC**, at log-on and **every
+     hour at :30**. It waits while the JemmySoft automation is in the middle of a run (both use the
+     screen). Acc.exe and Excel windows show for about a minute while it makes the reports.
+  Once the files are in the folder, "MSJPL ACC Store Sync" puts them on the website within a minute.
+  History: `logs\acc-report-run.log` (last task run: `logs\acc-report-retry.log`). Remove the task
+  with `schtasks /Delete /TN "MSJPL Acc Report Retry" /F`.
 - Code: `lib/accStoreFile.js` (find + parse), `lib/accStoreApi.js` (`/api/acc-store/dates`, `/report`),
   `vite-acc-store-plugin.js`, `lib/accStoreCloud.js` + `api/acc-store/[action].js` (website),
-  `scripts/sync-acc-store.mjs`, `src/accStore/`.
+  `scripts/sync-acc-store.mjs`, `scripts/run-acc-report.mjs`, `src/accStore/`.
 
 ---
 
@@ -282,6 +300,17 @@ The app is a static site, so any of these work. Pick one:
 Just overwrite or add a file in `excel/` — no rebuild, no restart, nothing to click. The
 dashboard polls every few seconds and picks up whichever `.xlsx`/`.xls` file in that folder
 has the newest modification time. You can keep old exports there; only the newest is used.
+
+**Website (Vercel):** the Windows scheduled task **"MSJPL Dashboard Sync"** (set up once with
+`install-dashboard-sync-task.bat`) checks `excel\` every minute with no window
+(`scripts\dashboard-sync-task.vbs` → `node scripts/sync-excel.mjs --once --if-changed`) and uploads
+the newest file to `<bucket>/latest/latest.<ext>` if the website doesn't have it yet. So a new
+dashboard reaches the website within about a minute, **even if a later step of the JemmySoft
+automation run hangs or fails** (on 23 Dec 2026 the runs from 2 to 7 am made the dashboard but
+never reached their own upload step). A file saved in the last 15 seconds, or an `.xlsx` that isn't
+complete yet, waits for the next check. Last check: `logs\dashboard-sync.log`; what the website has:
+`logs\excel-sync-state.json`. `sync-once.bat` (the automation's own upload step) still uploads every
+time it runs. Remove the task with `schtasks /Delete /TN "MSJPL Dashboard Sync" /F`.
 
 ## Updating the dashboard's code
 
