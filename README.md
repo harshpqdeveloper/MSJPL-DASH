@@ -73,13 +73,16 @@ the production Excel above:
   so that PC must be able to open the network folder.
 - **Vercel site**: the cloud can't reach the office share, so an office PC uploads each new report.
   **Recommended:** double-click **`install-inventory-sync-task.bat`** once. It creates the Windows
-  scheduled task "MSJPL Inventory Sync", which every 10 minutes (while that Windows user is signed
-  in) runs a hidden check and uploads only when a new report has appeared — nothing has to stay
-  open, and it survives restarts. Last result: `logs\inventory-sync.log`. Remove it with
-  `schtasks /Delete /TN "MSJPL Inventory Sync" /F`. **On the office PC the dashboard's AutoHotkey script
-  (`DashBoard_Report.ahk`) runs `scripts\inventory-sync-task.vbs` as STEP 0 of every run instead, so the
-  inventory updates in the same run as the dashboard; the scheduled task is disabled there — don't
-  re-enable it, or the two update at different times.** Alternative: keep **`start-inventory-sync.bat`**
+  scheduled task "MSJPL Inventory Sync", which **every minute** (while that Windows user is signed
+  in, also when the PC is locked) runs a hidden check and uploads as soon as a new or re-saved report
+  is there, so it reaches the website within about a minute — nothing has to stay open, it survives
+  restarts, and it doesn't depend on the dashboard automation. A check with nothing new only lists
+  the share (about a second, no download); what the website has is remembered in
+  `logs\inventory-sync-state.json` and re-checked hourly. A report still being written is retried on
+  the next run; if the share can't be reached, the website keeps the last report. Last result:
+  `logs\inventory-sync.log`. Remove it with `schtasks /Delete /TN "MSJPL Inventory Sync" /F`.
+  (Until 22 Dec 2026 the AutoHotkey script `DashBoard_Report.ahk` uploaded it as its STEP 0; the new
+  "JemmySoft Report Automation" program doesn't.) Alternative: keep **`start-inventory-sync.bat`**
   (`npm run sync:inventory`) open in a window. Either way it uploads the computed totals
   (`<bucket>/inventory/latest.json`) and the report file itself (`<bucket>/inventory/report.xlsx`, for
   the download button) to the private Supabase bucket; the Vercel page reads them from there. Uses the
