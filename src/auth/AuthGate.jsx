@@ -42,7 +42,7 @@ export default function AuthGate({ children, adminOnly = false }) {
   if (!session) {
     return (
       <LoginPage
-        title={adminOnly ? "Admin sign-in" : "Sign in"}
+        title={adminOnly ? "Admin Sign In" : "Sign In"}
         note={adminOnly ? "Manage who can open the dashboard. Sign in with the admin ID and password." : undefined}
         error={notice}
         onSuccess={(s) => { setNotice(""); setSession(s); }}
@@ -53,7 +53,7 @@ export default function AuthGate({ children, adminOnly = false }) {
   if (adminOnly && !session.isAdmin) {
     return (
       <LoginPage
-        title="Admin sign-in"
+        title="Admin Sign In"
         note={`You are signed in as ${session.username}, which is not an admin. Sign in with the admin ID to manage users.`}
         onSuccess={(s) => setSession(s)}
       />

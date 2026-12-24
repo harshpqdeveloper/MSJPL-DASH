@@ -41,6 +41,16 @@ API (`/api/excel/*`) refuses requests without a valid session.
 - Sessions last 12 hours. Required env vars (locally in `.env`, and on Vercel):
   `ANALYTICS_ADMIN_EMAIL`, `ANALYTICS_ADMIN_PASSWORD`, `ANALYTICS_SESSION_SECRET`,
   `SUPABASE_URL`, `SUPABASE_SECRET_KEY`.
+- **Sign-in page** (`src/auth/LoginPage.jsx`; styles and animations in `loginCss.js`): full-screen
+  welcome section | **M. SURESH** logo (`BrandLogo.jsx`, drawn from the original logo with the name in
+  capitals) + sign-in card | animated office building with floating charts and a diamond
+  (`LoginIllustration.jsx`, follows the mouse slightly), over an animated background
+  (`LoginBackground.jsx`). Plain CSS animations, no extra library. Everything stands still for people
+  whose computer is set to "reduce motion", and the background pauses while a popup is open. **Forgot ID or
+  Password?** opens a popup (`ForgotCredentialsModal.jsx`) naming the admins who can help. It
+  resets nothing. Its **Contact Admin** button closes the popup; to make it call or email
+  someone, set `VITE_ADMIN_CONTACT_URL` to a `tel:`, `mailto:` or `https://` link (in `.env`
+  and on Vercel; it is built into the page, so it is public).
 
 ---
 
@@ -60,10 +70,12 @@ The sidebar's **Diamond & LGD Inventory** page reads the nightly auto-report, se
 the production Excel above:
 
 - **Source:** the newest `DIA & LGD STOCK SUMMARY dd.mm.yyyy.xlsx` under
-  `\\192.168.2.20\stk\PRAMOD\DAILY REPORT 26-27\Auto_Report` (`<date>\With Value\`, including
-  day folders already moved into month folders such as `NOV 26`). Days whose folder has no
-  summary file are skipped. Change the location with `inventoryFolder` in `jemmy.config.json`
-  (or the `INVENTORY_DATA_FOLDER` env var) when the year folder changes, then restart the server.
+  `\\192.168.2.20\Automation\Auto_Report\Dia & LGD Inventory Report` (the office PC's
+  `V:\Auto_Report\Dia & LGD Inventory Report`; `<date>\With Value\` first, then the day folder
+  itself, including day folders moved into month folders such as `NOV 26`). Days whose folder has
+  no summary file are skipped. Change the location with `inventoryFolder` in `jemmy.config.json`
+  (or the `INVENTORY_DATA_FOLDER` env var), then restart the server. (Until 24 Dec 2026 the
+  report was in `\\192.168.2.20\stk\PRAMOD\DAILY REPORT 26-27\Auto_Report`.)
 - **Figures:** the SUMMARY sheet's number cells are blank in the export, so they're rebuilt from
   the report's detail sheets — WIP In Bag studded ← `Dia In bag` / `LGD In bag`, WIP Loose ←
   `Dia Loose Stk` / `LGD Loose Stk` (weight = sum of **Weight**; value = **Weight × Rate**, since
