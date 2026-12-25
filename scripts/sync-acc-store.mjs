@@ -1,4 +1,4 @@
-// A/C Store Report sync — lets the website (Vercel) show the A/C Store Report.
+// Store Operation sync — lets the website (Vercel) show Store Operation.
 //
 // Reads ACC STORE REPORT/<DD-MM-YYYY>/ with the same code as the office server (lib/accStoreFile.js)
 // and uploads each day's parsed figures — not the Excel files — to the private Supabase bucket
@@ -113,7 +113,7 @@ async function syncOnce() {
       }
       console.log(stamp(), `website now has ${shown.length} day(s); newest ${latest}.`);
     } else {
-      console.log(stamp(), `website already has all ${shown.length} A/C Store Report day(s); nothing to upload.`);
+      console.log(stamp(), `website already has all ${shown.length} Store Operation report day(s); nothing to upload.`);
     }
     return true;
   } catch (e) {
@@ -125,7 +125,7 @@ async function syncOnce() {
   }
 }
 
-console.log(`A/C Store Report sync
+console.log(`Store Operation sync
   reading  : ${rootDir}
   uploading: bucket "${bucket}" -> acc-store/`);
 

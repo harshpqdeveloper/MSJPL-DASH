@@ -1,4 +1,4 @@
-' Makes missing A/C Store Report files (scripts\run-acc-report.mjs) with no console window; the
+' Makes missing Store Operation report files (scripts\run-acc-report.mjs) with no console window; the
 ' Acc.exe and Excel windows it drives do show for about a minute. Started by the Windows task
 ' "MSJPL Acc Report Retry" when the PC is unlocked, at log-on and every hour at :30 (see
 ' install-acc-report-retry-task.bat). Does nothing when the reports

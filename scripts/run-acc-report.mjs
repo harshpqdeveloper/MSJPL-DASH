@@ -1,4 +1,4 @@
-// Makes missing A/C Store Report files with the Acc report program (Acc_Report_Automation.exe).
+// Makes missing Store Operation report files with the Acc report program (Acc_Report_Automation.exe).
 //
 // That program drives Acc.exe on the screen, so it fails while the PC is locked (Windows won't
 // bring its window to the front) — e.g. every night run. This script is the safe way to start it:

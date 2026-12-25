@@ -1,4 +1,4 @@
-// Loads the A/C Store Report data from /api/acc-store/*. On the office server that reads the
+// Loads the Store Operation data from /api/acc-store/*. On the office server that reads the
 // ACC STORE REPORT folder directly; on the website it reads the copy the office PC uploads
 // (lib/accStoreCloud.js), and the report then carries `uploadedAt`.
 //
@@ -15,7 +15,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useSession } from "../auth/session.js";
 
 const POLL_MS = 60_000;
-export const ACC_NOT_HERE = "The A/C Store Report service isn't responding right now. Please try again in a minute.";
+export const ACC_NOT_HERE = "The Store Operation service isn't responding right now. Please try again in a minute.";
 
 const EMPTY_REPORT = { status: "idle", data: null, error: "", syncedAt: null, forDate: null };
 

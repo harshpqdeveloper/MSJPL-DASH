@@ -1,7 +1,7 @@
 ' Runs one Inventory Auto Sync check with no window: uploads the newest DIA & LGD STOCK SUMMARY
 ' report to the website only if it is new or was re-saved. Started every minute by the Windows
-' scheduled task "MSJPL Inventory Sync" (see install-inventory-sync-task.bat). The A/C Store
-' Report has its own every-minute task (scripts\acc-store-sync-task.vbs).
+' scheduled task "MSJPL Inventory Sync" (see install-inventory-sync-task.bat). The Store
+' Operation has its own every-minute task (scripts\acc-store-sync-task.vbs).
 ' Result of the last check: logs\inventory-sync.log
 Set fso = CreateObject("Scripting.FileSystemObject")
 root = fso.GetParentFolderName(fso.GetParentFolderName(WScript.ScriptFullName))

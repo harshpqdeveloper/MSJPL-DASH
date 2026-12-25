@@ -88,13 +88,13 @@ function AccLockScreen({ onUnlock }) {
       <div className="acc-state-icon" style={{ background: "rgba(79,70,229,.12)", color: "var(--primary-2)" }}>
         <IconLock width={22} height={22} />
       </div>
-      <h2 style={{ margin: "0 0 6px", fontFamily: "'Fraunces',serif", fontWeight: 700, fontSize: 21, color: "var(--text)" }}>A/C Store Report</h2>
+      <h2 style={{ margin: "0 0 6px", fontFamily: "'Fraunces',serif", fontWeight: 700, fontSize: 21, color: "var(--text)" }}>Store Operation</h2>
       <p style={{ margin: "0 0 20px", fontSize: 12.5, color: "var(--mut)", lineHeight: 1.6 }}>
-        This section is password protected. Enter your A/C Store Report password to view it — the admin gives it to you.
+        This section is password protected. Enter your Store Operation password to view it — the admin gives it to you.
       </p>
       <form onSubmit={submit} style={{ textAlign: "left" }}>
-        <input type="password" className="input" placeholder="A/C Store Report password" autoFocus autoComplete="off"
-          aria-label="A/C Store Report password" value={password} onChange={(e) => setPassword(e.target.value)}
+        <input type="password" className="input" placeholder="Store Operation password" autoFocus autoComplete="off"
+          aria-label="Store Operation password" value={password} onChange={(e) => setPassword(e.target.value)}
           style={{ paddingLeft: 14, marginBottom: 14 }} />
         {error && <div role="alert" style={{ fontSize: 12, color: "var(--danger-dk)", marginBottom: 14, textAlign: "center", fontWeight: 600 }}>{error}</div>}
         <button type="submit" className="btn btn-primary" disabled={busy || !password}
@@ -338,7 +338,7 @@ export default function AccStoreDashboard({ nav, onNav, date, onDateChange, onIn
         {acc.gate === "locked" ? (
           <AccLockScreen onUnlock={acc.unlock} />
         ) : (
-          <StateCard tone="error" icon={<IconLock width={24} height={24} />} title="No access to A/C Store Report">
+          <StateCard tone="error" icon={<IconLock width={24} height={24} />} title="No access to Store Operation">
             {acc.error || "You don't have access to this section. Ask the admin if you need it."}
           </StateCard>
         )}
@@ -360,7 +360,7 @@ export default function AccStoreDashboard({ nav, onNav, date, onDateChange, onIn
       {data ? (
         <ReportView def={def} report={data.reports[def.key]} data={data} />
       ) : acc.status === "failed" ? (
-        <StateCard tone="error" icon={<IconFileWarning width={24} height={24} />} title="Couldn't load the A/C Store Report">
+        <StateCard tone="error" icon={<IconFileWarning width={24} height={24} />} title="Couldn't load Store Operation">
           <div>{acc.error}</div>
           {!acc.notHere && <div style={{ marginTop: 10 }}>Daily reports go in <b>ACC STORE REPORT\DD-MM-YYYY</b> inside the dashboard folder.</div>}
           <button type="button" className="btn btn-ghost" onClick={acc.refresh} style={{ marginTop: 16 }}>

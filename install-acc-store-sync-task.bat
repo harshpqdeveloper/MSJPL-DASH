@@ -11,6 +11,6 @@ if errorlevel 1 (
   echo Could not create the scheduled task.
 ) else (
   schtasks /Run /TN "MSJPL ACC Store Sync" >nul
-  echo Done. A new A/C Store Report folder now reaches the website within about a minute.
+  echo Done. A new Store Operation report folder now reaches the website within about a minute.
 )
 pause
