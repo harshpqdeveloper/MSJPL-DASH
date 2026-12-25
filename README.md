@@ -71,9 +71,10 @@ the production Excel above:
 
 - **Source:** the newest `DIA & LGD STOCK SUMMARY dd.mm.yyyy.xlsx` under
   `\\192.168.2.20\Automation\Auto_Report\Dia & LGD Inventory Report` (the office PC's
-  `V:\Auto_Report\Dia & LGD Inventory Report`; `<date>\With Value\` first, then the day folder
-  itself, including day folders moved into month folders such as `NOV 26`). Days whose folder has
-  no summary file are skipped. Change the location with `inventoryFolder` in `jemmy.config.json`
+  `V:\Auto_Report\Dia & LGD Inventory Report`). In the newest day folder, the file in the folder
+  itself or its `With Value\` subfolder — whichever was saved last — is used: the afternoon run
+  saves into `With Value\`, the end-of-day report straight into the day folder. Day folders moved
+  into month folders such as `NOV 26` count too; days whose folder has no summary file are skipped. Change the location with `inventoryFolder` in `jemmy.config.json`
   (or the `INVENTORY_DATA_FOLDER` env var), then restart the server. (Until 24 Dec 2026 the
   report was in `\\192.168.2.20\stk\PRAMOD\DAILY REPORT 26-27\Auto_Report`.)
 - **Figures:** the SUMMARY sheet's number cells are blank in the export, so they're rebuilt from
