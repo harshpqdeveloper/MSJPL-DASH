@@ -3,8 +3,9 @@
 // Excel's own Grand Total rows. Each report shows only its three approved columns.
 import React, { useEffect, useMemo, useState } from "react";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, LabelList } from "recharts";
-import { REDUCED_MOTION, SHADOW_MD } from "../theme.js";
+import { SHADOW_MD } from "../theme.js";
 import { Panel, Segmented, CH, useCountUp } from "../ui.jsx";
+import { runRight, onBar } from "../chartLight.jsx";
 import {
   IconRefresh, IconSearch, IconDownload, IconPrinter, IconFileWarning, IconInbox, IconSpinner, IconPackage, IconLayers, IconChevronDown, IconLock,
 } from "../icons.jsx";
@@ -183,12 +184,12 @@ function ChartTooltip({ active, payload, label }) {
 }
 
 // Value label at the end of each bar (inside when it fits, otherwise just past it).
-const BarValueLabel = ({ x, y, width, height, value }) => {
+const BarValueLabel = ({ x, y, width, height, value, barColor }) => {
   const text = fmtMoneyCompact(value);
   const inside = width >= text.length * 6.5 + 16;
   return (
     <text x={inside ? x + width - 6 : x + width + 6} y={y + height / 2} dy={4} fontSize={11} fontWeight={700}
-      textAnchor={inside ? "end" : "start"} fill={inside ? "#fff" : CH.mut} style={{ fontVariantNumeric: "tabular-nums" }}>{text}</text>
+      textAnchor={inside ? "end" : "start"} fill={inside ? "#fff" : CH.mut} {...(inside && onBar(barColor))} style={{ fontVariantNumeric: "tabular-nums" }}>{text}</text>
   );
 };
 
@@ -208,8 +209,8 @@ function CategoryChart({ def, report }) {
             <XAxis type="number" tickFormatter={fmtMoneyCompact} tick={{ fill: CH.faint, fontSize: 11 }} axisLine={false} tickLine={false} />
             <YAxis type="category" dataKey="name" width={160} interval={0} tick={{ fill: CH.mut, fontSize: 11 }} axisLine={false} tickLine={false} />
             <Tooltip content={<ChartTooltip />} cursor={{ fill: "rgba(79,70,229,.06)" }} />
-            <Bar dataKey="amount" name={def.chart.series} fill={def.color} barSize={18} radius={[0, 4, 4, 0]} isAnimationActive={!REDUCED_MOTION}>
-              <LabelList dataKey="amount" content={BarValueLabel} />
+            <Bar dataKey="amount" name={def.chart.series} fill={def.color} barSize={18} radius={[0, 4, 4, 0]} isAnimationActive={false} shape={runRight}>
+              <LabelList dataKey="amount" content={BarValueLabel} barColor={def.color} />
             </Bar>
           </BarChart>
         </ResponsiveContainer>

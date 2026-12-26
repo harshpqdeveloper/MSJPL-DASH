@@ -1,5 +1,6 @@
 // ---- m.suresh premium design system (visual only — no business logic here) ----
 // Light-only theme by design request: no dark mode.
+import { MOTION_CSS } from "./motion.js";
 
 export const C = {
   bg: "var(--bg)",
@@ -250,4 +251,4 @@ button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-v
 @media(max-width:420px){
   .select-wrap select{max-width:120px}
 }
-`;
+${MOTION_CSS}`;

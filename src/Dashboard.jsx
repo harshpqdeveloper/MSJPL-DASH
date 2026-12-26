@@ -1,12 +1,15 @@
 import React, { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback } from "react";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Cell, PieChart, Pie, Tooltip, CartesianGrid, LabelList } from "recharts";
 import logoSmall from "./assets/logo-small.png";
-import { C, GRAD_BLUE, GRAD_PURPLE, GRAD_GOLD, GRAD_SILVER, GRAD_PLAT, GRAD_SUCCESS, GLOBAL_CSS, REDUCED_MOTION } from "./theme.js";
-import { Segmented, PopoverButton, CH, TT, useCountUp, MiniBars, StatCard, Panel } from "./ui.jsx";
+import { C, GLOBAL_CSS, REDUCED_MOTION } from "./theme.js";
+import { Segmented, PopoverButton, CH, TT, Panel } from "./ui.jsx";
+import { runRight, onBar, RingLight } from "./chartLight.jsx";
+import { OVERVIEW_CSS } from "./overview/overviewStyle.js";
+import { LiveDot, KeyFigures, MetalWeight, BalanceCharts, MetalBadge, QtyWithBar } from "./overview/Overview.jsx";
 import {
   IconChevronDown, IconInbox,
   IconMenu, IconChevronLeft, IconGrid, IconUser, IconGem,
-  IconLayers, IconTrendingUp, IconShieldCheck, IconCalendar, IconX, IconSearch, IconUsers, IconLogOut, IconPackage,
+  IconX, IconSearch, IconUsers, IconLogOut, IconPackage,
   IconSitemap,
 } from "./icons.jsx";
 import { loadUiSession, saveUiSession } from "./sessionPersistence.js";
@@ -53,32 +56,12 @@ const PartyBarLabel = (props) => {
       style={{ fontVariantNumeric: "tabular-nums" }}
       textAnchor={inside ? "end" : "start"}
       fill={inside ? "#fff" : CH.mut}
+      {...(inside && onBar(CH.primary))}
     >
       {text}
     </text>
   );
 };
-
-function MetalCard({ name, grams, accent, tint, grad, sparkline, delay = 0 }) {
-  const animated = useCountUp(grams);
-  return (
-    <div className="card card-hover animate-in" style={{ flex:1, minWidth:210, maxWidth:"100%", padding:"clamp(14px,4vw,18px) clamp(16px,4vw,20px)", animationDelay:`${delay}ms`, "--grad": grad }}>
-      <div className="grad-top" />
-      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:14 }}>
-        <div style={{ display:"flex", alignItems:"center", gap:11 }}>
-          <div className="icon-badge round" style={{ "--tint": tint, "--accent": accent }}><IconGem width={19} height={19} /></div>
-          <div style={{ fontSize:11.5, letterSpacing:".05em", textTransform:"uppercase", fontWeight:800, color:"var(--mut)" }}>{name}</div>
-        </div>
-        {sparkline && sparkline.length > 1 && <MiniBars data={sparkline} color={accent} />}
-      </div>
-      <div style={{ display:"flex", alignItems:"baseline", gap:5 }}>
-        <span style={{ fontFamily:"'Fraunces',serif", fontSize:29, fontWeight:700, lineHeight:1, color:"var(--text)", fontVariantNumeric:"tabular-nums" }}>{fmt2(animated)}</span>
-        <span style={{ fontSize:12.5, fontWeight:700, color:"var(--mut)" }}>g</span>
-      </div>
-      <div style={{ fontSize:12, marginTop:8, fontWeight:600, color:"var(--mut)" }}>{(grams/1000).toFixed(2)} kg to cast</div>
-    </div>
-  );
-}
 
 // Label · value · share bar, one row per group (same look as the Delivery Balance panel).
 function BreakdownList({ title, items }) {
@@ -95,7 +78,7 @@ function BreakdownList({ title, items }) {
               <span style={{ color:C.text, fontVariantNumeric:"tabular-nums", fontWeight:800 }}>{fmt(m.value)}</span>
             </div>
             <div style={{ height:6, background:C.panel2, borderRadius:5, overflow:"hidden" }}>
-              <div style={{ width:`${100 * m.value / denom}%`, height:"100%", background:"var(--grad-primary)", borderRadius:5 }} />
+              <div className="mv-run" style={{ width:`${100 * m.value / denom}%`, height:"100%", background:"var(--grad-primary)", borderRadius:5 }} />
             </div>
           </div>
         ))}
@@ -382,6 +365,8 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
   }, [rows, monthsOrder]);
   const castGrand = useMemo(() => casting.reduce((a, m) => ({ bal:a.bal+m.total.bal, cp:a.cp+m.total.cp, cw:a.cw+m.total.cw }), { bal:0, cp:0, cw:0 }), [casting]);
 
+  const castMax = Math.max(0, ...casting.flatMap((m) => m.rows.map((r) => r.bal))); // scale of the table's small bars
+
   const byMetal = useMemo(() => { const m = {};
     rows.forEach((r) => { const me = metalOf(r); m[me] = m[me] || { bal:0, cp:0, cw:0 }; m[me].bal += r.bq; m[me].cp += r.cp; m[me].cw += r.cw; });
     return METALS.filter((me) => m[me]).map((me) => ({ name:me, ...m[me], fill:METALC[me] })); }, [rows]);
@@ -409,7 +394,7 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
     return Object.entries(m).map(([name, qty]) => ({ name, qty })).sort((a, b) => b.qty - a.qty); }, [rows]);
   const byCatTotal = useMemo(() => byCat.reduce((s, c) => s + c.qty, 0), [byCat]);
 
-  // Real per-month distribution, used only for the KPI-card sparklines below — every value
+  // Real per-month distribution, used only for the small bars in the Overview cards — every value
   // here is a plain re-aggregation of `rows`, not a projection or fabricated trend.
   const monthlyTotals = useMemo(() => {
     const m = {};
@@ -505,6 +490,7 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
   return (
     <div style={{ background:C.bg, minHeight:"100vh", display:"flex", fontFamily:"'Inter',system-ui,sans-serif", color:C.text }}>
       <style>{GLOBAL_CSS}</style>
+      <style>{OVERVIEW_CSS}</style>
 
       {!sidebarCollapsed && <div className="sidebar-backdrop" onClick={() => setSidebarCollapsed(true)} />}
 
@@ -546,16 +532,19 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
               <IconChevronDown width={13} height={13} style={{ flex:"none", transform: accOpen ? "rotate(180deg)" : "none", transition:"transform .2s ease" }} />
             </>)}
           </div>
-          {accOpen && !sidebarCollapsed && ACC_REPORTS.map((r) => {
-            const SubIcon = r.icon;
-            return (
-              <div key={r.nav} className={`sidebar-navitem${activeSection === r.nav ? " active" : ""}`}
-                onClick={() => goToSection(r.nav)} style={{ paddingLeft:34, fontSize:12.5, fontWeight:700 }}>
-                <SubIcon width={15} height={15} style={{ flex:"none" }} />
-                <span>{r.label}</span>
-              </div>
-            );
-          })}
+          {accOpen && !sidebarCollapsed && (
+            <div className="sidebar-sub">
+              {ACC_REPORTS.map((r) => {
+                const SubIcon = r.icon;
+                return (
+                  <div key={r.nav} className={`sidebar-navitem${activeSection === r.nav ? " active" : ""}`} onClick={() => goToSection(r.nav)}>
+                    <SubIcon width={15} height={15} style={{ flex:"none" }} />
+                    <span>{r.label}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
           </>)}
 
           {/* Parent Wise (reads the daily Parent Wise Inventory report) — only with access */}
@@ -577,9 +566,9 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
           </>)}
         </div>
 
-        <div style={{ padding:14, borderTop:"1px solid var(--sidebar-line)", display:"flex", alignItems:"center", gap:9 }}>
-          <IconShieldCheck width={16} height={16} style={{ color:"var(--sidebar-text-dim)", flex:"none" }} />
-          {!sidebarCollapsed && <span style={{ fontSize:10.5, color:"var(--sidebar-text-dim)", fontWeight:700, lineHeight:1.4 }}>Auto-loaded from the project's excel folder.</span>}
+        <div className="sidebar-note" title={sidebarCollapsed ? "Auto-loaded from the project's excel folder." : undefined}>
+          <LiveDot />
+          {!sidebarCollapsed && <span>Auto-loaded from the project's excel folder.</span>}
         </div>
       </aside>
 
@@ -613,6 +602,8 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
                   </div>
                 ) : meta.asOf && (
                   <div style={{ fontSize:12, color:C.mut, marginTop:2, wordBreak:"break-word" }}>
+                    {/* green = today's data; red when the file is from an earlier day */}
+                    <span style={{ marginRight:7 }}><LiveDot color={dataOutdated ? "var(--danger)" : undefined} /></span>
                     <span style={{ color:"var(--primary-dk)", fontWeight:700 }}>Data as of {meta.asOf}</span>
                     {fileTime != null && (
                       <span style={{ color:"var(--primary-dk)", fontWeight:600 }}> · {new Date(fileTime).toLocaleTimeString("en-IN", { hour:"numeric", minute:"2-digit" })}</span>
@@ -626,6 +617,7 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
             </div>
 
             <div style={{ display:"flex", alignItems:"center", gap:9, flexWrap:"wrap" }}>
+              {!onOwnPage && <span className="ov-pill">Showing {fmt(k.lines)} of {fmt(ROWS.length)} lines</span>}
               <PopoverButton icon={<IconUser width={16} height={16} />} label="Account" panelTitle="Account">
                 <div style={{ fontSize:12.5, color:"var(--mut)", lineHeight:1.6, marginBottom:12, wordBreak:"break-word" }}>
                   Signed in as <b style={{ color:"var(--text)" }}>{session?.username}</b>{session?.isAdmin && " (admin)"}
@@ -652,7 +644,7 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
             : onParentWise ? <ParentWiseDashboard date={pwDate} onDateChange={setPwDate} onInfo={setPwInfo} />
             : (<>
           {/* ---------- Filters ---------- */}
-          <div className="card animate-in" style={{ padding:"14px clamp(12px,4vw,18px)", marginBottom:20, borderRadius:18, display:"flex", flexWrap:"wrap", alignItems:"center", gap:16 }}>
+          <div className="ov ov-row"><div className="ov-card ov-filter animate-in">
             <div style={{ display:"flex", alignItems:"center", gap:9, minWidth:0, maxWidth:"100%" }}>
               <span style={{ fontSize:11, color:C.mut, fontWeight:800, textTransform:"uppercase", letterSpacing:".05em", flex:"none" }}>Customer</span>
               <div className="select-wrap" style={{ minWidth:0, maxWidth:"100%" }}>
@@ -666,86 +658,63 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
             <Segmented options={metalChips} value={metal} onChange={setMetal} getLabel={(m) => (m === "All" ? "All metals" : m)} />
             <div className="filter-divider" style={{ width:1, alignSelf:"stretch", background:C.lineSoft }} />
             <Segmented options={catList} value={cat} onChange={setCat} />
-            <span style={{ marginLeft:"auto", fontSize:11.5, color:C.mut, background:"var(--panel-2)", border:`1px solid ${C.line}`, borderRadius:999, padding:"5px 12px", fontVariantNumeric:"tabular-nums" }}>
-              Showing {fmt(k.lines)} of {fmt(ROWS.length)} lines
-            </span>
-          </div>
+          </div></div>
 
           {/* ---------- Overview ---------- */}
-          <div ref={sectionRefs.overview}>
-            <div className="grid-stats" style={{ marginBottom:20 }}>
-              <StatCard label="Export Balance Quantity" rawValue={k.bq} format={fmt} unit="pcs" sub={`${fmt(k.lines)} lines · ${fmt(k.fq)} on floor`}
-                icon={<IconTrendingUp width={20} height={20} />} accent={CH.blue} tint="rgba(59,130,246,.13)" grad={GRAD_BLUE}
-                sparkline={monthlyTotals.map((m) => m.bq)} delay={0} />
-              <StatCard label="Casting Balance Quantity" rawValue={k.cp} format={fmt} unit="pcs" sub="in wax → casting"
-                icon={<IconLayers width={20} height={20} />} accent={CH.violet} tint="rgba(124,58,237,.13)" grad={GRAD_PURPLE}
-                sparkline={monthlyTotals.map((m) => m.cp)} delay={40} />
-            </div>
-
-            <div className="grid-stats" style={{ marginBottom:20 }}>
-              <StatCard label="Orders Raised Today" rawValue={ordersIn.today.pcs} format={fmt} unit="pcs" sub={`${fmt(ordersIn.today.lines)} lines · ${fmtDay(today)}`}
-                icon={<IconInbox width={20} height={20} />} accent={CH.emerald} tint="rgba(34,197,94,.13)" grad={GRAD_SUCCESS} delay={60} />
-              <StatCard label="Orders Raised Yesterday" rawValue={ordersIn.yesterday.pcs} format={fmt} unit="pcs" sub={`${fmt(ordersIn.yesterday.lines)} lines · ${fmtDay(yesterday)}`}
-                icon={<IconCalendar width={20} height={20} />} accent={CH.gold} tint="rgba(245,158,11,.14)" grad={GRAD_GOLD} delay={80} />
-            </div>
-
-            <Panel title="Metal weight of balance casting pieces" hint="pure weight to cast (g / kg) · metal from Karat" style={{ marginBottom:20 }} delay={100}>
-              <div style={{ display:"flex", gap:14, flexWrap:"wrap" }}>
-                <MetalCard name="Gold" grams={castWtByMetal.Gold} accent={CH.gold} tint="rgba(245,158,11,.14)" grad={GRAD_GOLD} sparkline={metalMonthly("Gold")} delay={0} />
-                <MetalCard name="Silver" grams={castWtByMetal.Silver} accent="#64748B" tint="rgba(148,163,184,.18)" grad={GRAD_SILVER} sparkline={metalMonthly("Silver")} delay={30} />
-                <MetalCard name="Platinum" grams={castWtByMetal.Platinum} accent={CH.steel} tint="rgba(168,85,247,.13)" grad={GRAD_PLAT} sparkline={metalMonthly("Platinum")} delay={60} />
-              </div>
-            </Panel>
+          <div ref={sectionRefs.overview} className="ov">
+            <KeyFigures totals={k} monthly={monthlyTotals} orders={ordersIn} todayLabel={fmtDay(today)} yesterdayLabel={fmtDay(yesterday)} />
+            <MetalWeight metals={["Gold", "Silver", "Platinum"].map((name) => ({ name, grams:castWtByMetal[name], monthly:metalMonthly(name) }))} />
+            <BalanceCharts months={casting} total={castGrand} />
           </div>
 
           {/* ---------- Casting plan ---------- */}
           <div ref={sectionRefs.casting}>
-            <Panel title="Casting plan — month × metal" hint="Export balance qty · Casting balance pcs · Casting weight (g)" style={{ marginBottom:20 }} delay={140}>
-              <div className="table-wrap">
-                <div className="table-scroll" style={{ maxHeight:420 }}>
-                  <table style={{ fontSize:12.5 }}>
-                    <thead><tr style={{ fontSize:10.5, textTransform:"uppercase", letterSpacing:".05em" }}>
-                      <th style={{ textAlign:"left", padding:"11px 14px", fontWeight:700, color:"#fff" }}>Month</th>
-                      <th style={{ textAlign:"left", padding:"11px 14px", fontWeight:700, color:"#fff" }}>Metal</th>
-                      <th style={{ ...num, padding:"11px 14px", fontWeight:700, color:"#fff" }}>Export balance qty</th>
-                      <th style={{ ...num, padding:"11px 14px", fontWeight:700, color:"#fff" }}>Casting balance pcs</th>
-                      <th style={{ ...num, padding:"11px 14px", fontWeight:700, color:"#fff" }}>Casting wt (g)</th>
-                    </tr></thead>
-                    <tbody>
-                      {casting.map((m) => (
-                        <React.Fragment key={m.month}>
-                          {m.rows.map((r, i) => (
-                            <tr key={r.metal} className="hoverable">
-                              {i === 0 && <td rowSpan={m.rows.length + 1} style={{ padding:"9px 14px", borderBottom:`1px solid ${C.line}`, verticalAlign:"top", fontWeight:800, color:"var(--primary-dk)" }}>{m.month}</td>}
-                              <td style={{ padding:"8px 14px", borderBottom:`1px solid ${C.line}`, color:C.text }}>
-                                <span className="pill-soft" style={{ background:`${METALC[r.metal]}1f`, color:METALC[r.metal] }}>
-                                  <span className="dot" style={{ background:METALC[r.metal] }} />{r.metal}
-                                </span>
-                              </td>
-                              <td style={{ ...num, padding:"8px 14px", borderBottom:`1px solid ${C.line}`, fontWeight:700, color:C.text }}>{fmt(r.bal)}</td>
-                              <td style={{ ...num, padding:"8px 14px", borderBottom:`1px solid ${C.line}`, color:C.castBlue, fontWeight:700 }}>{fmt(r.cp)}</td>
-                              <td style={{ ...num, padding:"8px 14px", borderBottom:`1px solid ${C.line}`, color:C.goldDk, fontWeight:700 }}>{fmt2(r.cw)}</td>
+            <div className="ov ov-row">
+              <div className="ov-card ov-panel animate-in" style={{ animationDelay:"160ms" }}>
+                <h3 className="ov-title">Casting plan — month × metal</h3>
+                <div className="ov-hint" style={{ marginBottom:14 }}>Export balance qty · Casting balance pcs · Casting weight (g)</div>
+                <div className="table-wrap" style={{ borderRadius:14 }}>
+                  <div className="table-scroll" style={{ maxHeight:420 }}>
+                    <table className="ov-table" style={{ fontSize:12.5 }}>
+                      <thead><tr style={{ fontSize:10.5, textTransform:"uppercase", letterSpacing:".05em", textAlign:"left" }}>
+                        <th>Month</th>
+                        <th>Metal</th>
+                        <th style={num}>Export balance qty</th>
+                        <th style={num}>Casting balance pcs</th>
+                        <th style={num}>Casting wt (g)</th>
+                      </tr></thead>
+                      <tbody>
+                        {casting.map((m) => (
+                          <React.Fragment key={m.month}>
+                            {m.rows.map((r, i) => (
+                              <tr key={r.metal} className="hoverable">
+                                {i === 0 && <td rowSpan={m.rows.length + 1} style={{ verticalAlign:"top", fontWeight:800, color:"var(--primary-dk)" }}>{m.month}</td>}
+                                <td><MetalBadge metal={r.metal} text={METALC[r.metal]} /></td>
+                                <td style={{ ...num, fontWeight:700 }}><QtyWithBar value={r.bal} max={castMax} metal={r.metal} /></td>
+                                <td style={{ ...num, color:C.castBlue, fontWeight:700 }}>{fmt(r.cp)}</td>
+                                <td style={{ ...num, color:C.goldDk, fontWeight:700 }}>{fmt2(r.cw)}</td>
+                              </tr>
+                            ))}
+                            <tr className="ov-total">
+                              <td>Total</td>
+                              <td style={num}>{fmt(m.total.bal)}</td>
+                              <td style={num}>{fmt(m.total.cp)}</td>
+                              <td style={num}>{fmt2(m.total.cw)}</td>
                             </tr>
-                          ))}
-                          <tr style={{ background:"rgba(34,197,94,.08)" }}>
-                            <td style={{ padding:"9px 14px", borderBottom:`1px solid ${C.line}`, color:"var(--success-dk)", fontWeight:800 }}>Total</td>
-                            <td style={{ ...num, padding:"9px 14px", borderBottom:`1px solid ${C.line}`, color:"var(--success-dk)", fontWeight:800 }}>{fmt(m.total.bal)}</td>
-                            <td style={{ ...num, padding:"9px 14px", borderBottom:`1px solid ${C.line}`, color:"var(--success-dk)", fontWeight:800 }}>{fmt(m.total.cp)}</td>
-                            <td style={{ ...num, padding:"9px 14px", borderBottom:`1px solid ${C.line}`, color:"var(--success-dk)", fontWeight:800 }}>{fmt2(m.total.cw)}</td>
-                          </tr>
-                        </React.Fragment>
-                      ))}
-                      <tr style={{ background:"rgba(79,70,229,.1)" }}>
-                        <td colSpan={2} style={{ padding:"13px 14px", color:"var(--primary-dk)", fontWeight:800, letterSpacing:".03em", fontSize:13 }}>GRAND TOTAL</td>
-                        <td style={{ ...num, padding:"13px 14px", color:"var(--primary-dk)", fontWeight:800, fontSize:13.5 }}>{fmt(castGrand.bal)}</td>
-                        <td style={{ ...num, padding:"13px 14px", color:"var(--primary-dk)", fontWeight:800, fontSize:13.5 }}>{fmt(castGrand.cp)}</td>
-                        <td style={{ ...num, padding:"13px 14px", color:"var(--primary-dk)", fontWeight:800, fontSize:13.5 }}>{fmt2(castGrand.cw)}</td>
-                      </tr>
-                    </tbody>
-                  </table>
+                          </React.Fragment>
+                        ))}
+                        <tr style={{ background:"rgba(79,70,229,.1)", color:"var(--primary-dk)", fontWeight:800, fontSize:13.5 }}>
+                          <td colSpan={2} style={{ letterSpacing:".03em", fontSize:13 }}>GRAND TOTAL</td>
+                          <td style={num}>{fmt(castGrand.bal)}</td>
+                          <td style={num}>{fmt(castGrand.cp)}</td>
+                          <td style={num}>{fmt2(castGrand.cw)}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
-            </Panel>
+            </div>
 
             <Panel title="Delivery Balance Quantity" hint="balance · casting pcs · casting weight" style={{ marginBottom:20 }} delay={180}>
               <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))", gap:24 }}>
@@ -760,7 +729,7 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
                         <span style={{ color:C.text, fontVariantNumeric:"tabular-nums", fontWeight:800 }}>{f(m[key])}</span>
                       </div>
                       <div style={{ height:8, background:C.panel2, borderRadius:5, overflow:"hidden" }}>
-                        <div style={{ width:`${100 * m[key] / denom}%`, height:"100%", background:"var(--grad-primary)", borderRadius:5, transition:"width .5s cubic-bezier(.16,1,.3,1)" }} />
+                        <div className="mv-run" style={{ width:`${100 * m[key] / denom}%`, height:"100%", background:"var(--grad-primary)", borderRadius:5, transition:"width .5s cubic-bezier(.16,1,.3,1)" }} />
                       </div></div>))}
                     <div style={{ display:"flex", justifyContent:"space-between", fontSize:12.5, alignItems:"center", marginTop:13, paddingTop:11, borderTop:`1px solid ${C.line}` }}>
                       <span style={{ fontWeight:800, textTransform:"uppercase", letterSpacing:".05em", color:"var(--primary-dk)" }}>Total</span>
@@ -791,7 +760,7 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
                       <span style={{ color:C.text, fontVariantNumeric:"tabular-nums", fontWeight:700 }}>{fmt(p.qty)}</span>
                     </div>
                     <div style={{ height:9, background:C.panel2, borderRadius:5, overflow:"hidden" }}>
-                      <div style={{ width:`${100 * p.qty / maxPhase}%`, height:"100%", borderRadius:5, transition:"width .5s cubic-bezier(.16,1,.3,1)",
+                      <div className="mv-run" style={{ width:`${100 * p.qty / maxPhase}%`, height:"100%", borderRadius:5, transition:"width .5s cubic-bezier(.16,1,.3,1)",
                         background:(isStart ? "var(--primary-lt)" : "var(--grad-primary)") }} />
                     </div></div>);
                 })}
@@ -824,7 +793,7 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
                     <YAxis type="category" dataKey="name" tick={{ fill:CH.mut, fontSize:11 }} axisLine={false} tickLine={false} width={104}
                       onClick={(tick) => setSelCustomer(tick.value)} />
                     <Tooltip content={<TT />} cursor={{ fill:"rgba(79,70,229,.06)" }} />
-                    <Bar dataKey="bq" name="Balance" fill={CH.primary} radius={[4,4,4,4]} isAnimationActive={!REDUCED_MOTION}>
+                    <Bar dataKey="bq" name="Balance" fill={CH.primary} radius={[4,4,4,4]} isAnimationActive={false} shape={runRight}>
                       <LabelList dataKey="bq" content={PartyBarLabel} />
                     </Bar>
                   </BarChart>
@@ -845,6 +814,8 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
                       <Pie data={byCat} dataKey="qty" nameKey="name" cx="50%" cy="50%" innerRadius={52} outerRadius={88} paddingAngle={3} stroke="none" isAnimationActive={false}>
                         {byCat.map((e, i) => <Cell key={i} fill={CATC[i % CATC.length]} />)}
                       </Pie>
+                      {/* in the middle of the 220 × 230 box, round the slices in their own order (anticlockwise) */}
+                      <g key="light" transform={`translate(${220 / 2} ${230 / 2})`}><RingLight r={(52 + 88) / 2} thick={88 - 52} sweep={-360} /></g>
                       <Tooltip content={<TT />} />
                     </PieChart>
                   </ResponsiveContainer>

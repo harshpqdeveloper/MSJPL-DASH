@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts";
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Customized } from "recharts";
 import logoSmall from "../assets/logo-small.png";
-import { C, GLOBAL_CSS, REDUCED_MOTION } from "../theme.js";
+import { C, GLOBAL_CSS } from "../theme.js";
 import { Segmented, StatCard, Panel, TT, CH } from "../ui.jsx";
+import { AreaLight } from "../chartLight.jsx";
 import {
   IconUsers, IconGlobe, IconMousePointer, IconTrendingUp, IconLogOut,
   IconRefresh, IconInbox, IconAlertTriangle, IconMonitor, IconSmartphone, IconTablet,
@@ -164,7 +165,7 @@ function BreakdownPanel({ title, hint, rows, delay, deviceIcons, capitalize }) {
                 </span>
               </div>
               <div style={{ height: 8, background: C.panel2, borderRadius: 5, overflow: "hidden" }}>
-                <div style={{ width: `${(100 * r.n) / total}%`, height: "100%", background: "var(--grad-primary)", borderRadius: 5, transition: "width .5s cubic-bezier(.16,1,.3,1)" }} />
+                <div className="mv-run" style={{ width: `${(100 * r.n) / total}%`, height: "100%", background: "var(--grad-primary)", borderRadius: 5, transition: "width .5s cubic-bezier(.16,1,.3,1)" }} />
               </div>
             </div>
           ))}
@@ -344,8 +345,9 @@ export default function AnalyticsDashboard({ onLoggedOut }) {
                 <XAxis dataKey="label" tick={{ fill: CH.faint, fontSize: 11 }} axisLine={false} tickLine={false} />
                 <YAxis allowDecimals={false} tick={{ fill: CH.faint, fontSize: 11 }} axisLine={false} tickLine={false} width={34} />
                 <Tooltip content={<TT unit="" />} />
-                <Area type="monotone" dataKey="visitors" name="Visitors" stroke={CH.primary} fill="url(#jdVisitorsFill)" strokeWidth={2} isAnimationActive={!REDUCED_MOTION} />
-                <Area type="monotone" dataKey="visits" name="Visits" stroke={CH.steel} fill="none" strokeWidth={1.5} strokeDasharray="4 3" isAnimationActive={!REDUCED_MOTION} />
+                <Area type="monotone" dataKey="visitors" name="Visitors" stroke={CH.primary} fill="url(#jdVisitorsFill)" strokeWidth={2} isAnimationActive={false} />
+                <Customized component={AreaLight} />
+                <Area type="monotone" dataKey="visits" name="Visits" stroke={CH.steel} fill="none" strokeWidth={1.5} strokeDasharray="4 3" isAnimationActive={false} />
               </AreaChart>
             </ResponsiveContainer>
           )}

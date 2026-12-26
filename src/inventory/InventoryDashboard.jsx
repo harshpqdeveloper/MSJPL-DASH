@@ -3,8 +3,9 @@
 // computes a total or holds a number of its own.
 import React, { useMemo, useEffect, useState } from "react";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, LabelList } from "recharts";
-import { REDUCED_MOTION, SHADOW_MD } from "../theme.js";
+import { SHADOW_MD } from "../theme.js";
 import { Panel, useCountUp, CH } from "../ui.jsx";
+import { runUp } from "../chartLight.jsx";
 import { IconGem, IconFlask, IconPlane, IconInfo, IconLayers, IconSpinner, IconFileWarning, IconCheckCircle, IconRefresh, IconDownload, IconLock } from "../icons.jsx";
 import { STONES, buildInventoryModel } from "./inventoryData.js";
 import { fmtCts, fmtUsd, fmtCtsShort, fmtUsdShort, fmtCtsTick, fmtUsdTick, fmtShare, fmtCount } from "./inventoryFormat.js";
@@ -343,7 +344,7 @@ function ComparisonChart({ title, hint, rows, fullFormat, labelFormat, tickForma
               domain={empty ? [0, 1] : [0, "auto"]} ticks={empty ? [0] : undefined} />
             <Tooltip content={<ChartTooltip format={fullFormat} />} cursor={{ fill: "rgba(79,70,229,.06)" }} />
             {STONES.map((s) => (
-              <Bar key={s.key} dataKey={s.key} name={s.label} fill={STONE_COLOR[s.key]} barSize={24} radius={[4, 4, 0, 0]} isAnimationActive={!REDUCED_MOTION}>
+              <Bar key={s.key} dataKey={s.key} name={s.label} fill={STONE_COLOR[s.key]} barSize={24} radius={[4, 4, 0, 0]} isAnimationActive={false} shape={runUp}>
                 <LabelList dataKey={s.key} position="top" offset={8} formatter={labelFormat} fill={CH.mut} fontSize={11} fontWeight={700} />
               </Bar>
             ))}
@@ -390,7 +391,7 @@ function InventorySummary({ summary }) {
           <div className="inv-tile-num">{fmtUsd(grand)}</div>
           <div className="inv-split" aria-hidden="true">
             {grandTotalValue > 0 && STONES.map((s) => (
-              <span key={s.key} style={{ width: `${(100 * totals[s.key].value) / grandTotalValue}%`, background: STONE_COLOR[s.key] }} />
+              <span key={s.key} className="mv-run" style={{ width: `${(100 * totals[s.key].value) / grandTotalValue}%`, background: STONE_COLOR[s.key] }} />
             ))}
           </div>
           <div className="inv-split-legend">

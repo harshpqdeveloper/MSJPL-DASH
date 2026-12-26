@@ -5,8 +5,9 @@
 // Summary has fewer columns (e.g. no "Sum of Dia Wt"); the page simply follows what is there.
 import React, { useEffect, useMemo, useState } from "react";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, LabelList, Cell } from "recharts";
-import { REDUCED_MOTION, SHADOW_MD } from "../theme.js";
+import { SHADOW_MD } from "../theme.js";
 import { Panel, Segmented, CH } from "../ui.jsx";
+import { runRight } from "../chartLight.jsx";
 import {
   IconRefresh, IconSearch, IconDownload, IconFileWarning, IconSpinner, IconLock, IconChevronDown, IconInbox,
   IconGem, IconPackage, IconBars, IconSitemap, IconTrendingUp, IconChevronLeft, IconSortUp, IconLayers,
@@ -63,7 +64,9 @@ const PW_CSS = `
 .pw-tile-value{font-size:18px;font-weight:800;margin-top:4px;line-height:1.2;word-break:break-word}
 .pw-tile-sub{font-size:11px;font-weight:600;margin-top:3px;line-height:1.35}
 .pw-seg{display:flex;gap:2px;height:28px;margin:2px 0 14px}
-.pw-seg-block{border-radius:4px;display:flex;align-items:center;padding:0 8px;font-size:11.5px;font-weight:800;white-space:nowrap;overflow:hidden;min-width:3px;outline-offset:2px}
+.pw-seg-block{border-radius:4px;display:flex;flex-wrap:wrap;font-size:11.5px;font-weight:800;white-space:nowrap;min-width:3px;outline-offset:2px;background:var(--tier)}
+.pw-seg-block::before{content:"";height:28px} /* a share that does not fit beside this wraps out of sight instead of being cut */
+.pw-seg-block span{position:relative;z-index:1;height:18px;line-height:18px;margin:5px 0 5px 5px;padding:0 3px;background:var(--tier);box-shadow:0 0 5px 3px var(--tier)} /* the light passes behind the number */
 .pw-legend{display:grid;gap:8px;font-size:12px}
 .pw-legend-row{display:flex;align-items:center;gap:8px;min-width:0}
 .pw-legend-row .name{font-weight:700}
@@ -361,7 +364,7 @@ function ComparisonChart({ ranked, metric, topN, selected, onSelect }) {
               <YAxis type="category" dataKey="name" width={Math.min(170, Math.max(90, longest * 6.6))} interval={0}
                 tick={{ fill: "#000", fontSize: 11.5, fontWeight: 600 }} axisLine={false} tickLine={false} />
               <Tooltip content={<BarTip metric={metric} total={metric.total} rankOf={rankOf} />} cursor={{ fill: "rgba(79,70,229,.06)" }} />
-              <Bar dataKey="value" name={metric.name} radius={[0, 4, 4, 0]} maxBarSize={22} isAnimationActive={!REDUCED_MOTION}
+              <Bar dataKey="value" name={metric.name} radius={[0, 4, 4, 0]} maxBarSize={22} isAnimationActive={false} shape={runRight}
                 onClick={(d) => d && onSelect(d.name)} style={{ cursor: "pointer" }}>
                 {data.map((r) => <Cell key={r.name} fill={r.name === selected ? INK_SELECTED : INK} />)}
                 {withLabels && <LabelList dataKey="value" content={barLabel(metric.decimals)} />}
@@ -424,10 +427,10 @@ function Distribution({ ranked, metric }) {
           {tiers.map((t) => {
             const share = t.value / sum;
             return (
-              <div key={t.label} className="pw-seg-block" tabIndex={0}
+              <div key={t.label} className="pw-seg-block mv-run" tabIndex={0}
                 title={`${t.label} (${t.count}): ${fmtNum(t.value, metric.decimals)} · ${fmtPct(share)}`}
-                style={{ flex: `${share} 0 0`, background: TIER_RAMP[t.i], color: TIER_TEXT[t.i] }}>
-                {share >= 0.09 ? fmtPct(share) : ""}
+                style={{ flex: `${share} 0 0`, "--tier": TIER_RAMP[t.i], color: TIER_TEXT[t.i] }}>
+                <span>{fmtPct(share)}</span>
               </div>
             );
           })}
@@ -476,7 +479,7 @@ function ParentProfile({ model, parent, onSelect }) {
             <div key={m.k}>
               <div className="pw-meter-head"><span className="name">{m.name}</span><span className="fig">{fmtNum(v, m.decimals)}</span></div>
               <div className="pw-meter-track" role="img" aria-label={`${m.name}: ${fmtPct(share)} of the Grand Total`}>
-                <div className="pw-meter-fill" style={{ width: `${Math.min(100, share * 100)}%` }} />
+                <div className="pw-meter-fill mv-run" style={{ width: `${Math.min(100, share * 100)}%` }} />
               </div>
               <div className="pw-meter-foot">
                 <span>{fmtPct(share)} of {fmtNum(m.total, m.decimals)}</span>
