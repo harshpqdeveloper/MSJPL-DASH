@@ -34,8 +34,8 @@ API (`/api/excel/*`) refuses requests without a valid session.
   hashed). Removing a user or resetting their password signs them out within ~30 seconds.
 - **Admin rights:** on `/admin` (sidebar → Admin → *Users & access*) an admin can **Make admin** /
   **Remove admin** for any user. Users with admin rights can do everything on `/admin` (add/remove
-  users, reset passwords, give inventory access, make other admins) and open Diamond & LGD Inventory
-  without an inventory password — but not `/analytics`, which stays with the main admin login above.
+  users, reset passwords, give section access, make other admins) and open Diamond & LGD Inventory,
+  Store Operation and Parent Wise without a section password — but not `/analytics`, which stays with the main admin login above.
   Nobody can change their own admin rights or remove their own account, and the main admin login
   can't be changed from `/admin`. Changes take effect within ~30 seconds, without signing in again.
 - Sessions last 12 hours. Required env vars (locally in `.env`, and on Vercel):
@@ -189,6 +189,54 @@ Excel / PDF export.
 - Code: `lib/accStoreFile.js` (find + parse), `lib/accStoreApi.js` (`/api/acc-store/dates`, `/report`),
   `vite-acc-store-plugin.js`, `lib/accStoreCloud.js` + `api/acc-store/[action].js` (website),
   `scripts/sync-acc-store.mjs`, `scripts/run-acc-report.mjs`, `src/accStore/`.
+
+---
+
+## Parent Wise
+
+Sidebar → **Parent Wise** (below Store Operation) shows the **Summary sheet** of the daily
+*Inventory Parent Wise* report: KPI cards from its Grand Total row, a parent-wise comparison chart
+(any column, Top 5 / Top 10 / All, exact value, share and rank on hover), key highlights, the share
+held by the top parents, a profile of one parent across every column, and the full Summary table
+(original column names, search, sort, paging, sticky header, Grand Total row, Excel export).
+
+- **Only the Summary sheet** is read and shown. The report's *Details* and *AdvanceExport* sheets are
+  never read, uploaded or displayed. The original reports are only read, never changed.
+- **Who can open it:** exactly like Diamond & LGD Inventory and Store Operation — hidden from everyone
+  except the users the admin gives access to on **/admin** (*Parent Wise access* column), each with
+  their **own Parent Wise password**; admins always have access without it. Enforced on the server
+  (403 and no figures without access). Code: `lib/parentWiseLock.js` (shared rules in
+  `lib/sectionLock.js`).
+- **Where the files are:** `\\192.168.2.20\Automation\Auto_Report\Inventory_Parent_Wise` (the office
+  PC's `V:\Auto_Report\Inventory_Parent_Wise`), one file per day named like
+  `InventoryParentwise26 Dec 2026.xlsx`; files in one level of sub-folders count too. Change the
+  folder with `parentWiseFolder` in `jemmy.config.json` or the `PARENT_WISE_FOLDER` env var.
+- **Which day:** the date in the **file name** decides (if two files have the same date, the newest
+  saved one wins). The newest readable day is shown by default; the **Report date** picker opens
+  older days and everything on the page follows it. A file that is empty or was saved less than
+  30 seconds ago is treated as still being copied and waits for the next check
+  (`PARENT_WISE_SETTLE_MS`); a file that can't be read is listed as "(couldn't read)" and skipped.
+  The page re-checks every minute, so a new day appears by itself; **Refresh** checks at once.
+- **Columns follow the file:** the Summary header row is found by its *Parent Dept* column, so a day
+  without *Sum of Dia Wt* / *Sum of LGD Wt* simply shows fewer cards and columns (the page says
+  which are missing). Totals are the sheet's own **Grand Total** row, cross-checked against the
+  sum of the parent rows; a mismatch is flagged on screen. Weights show 3 decimals, pieces none,
+  in Indian number grouping.
+- **Website (Vercel):** the office PC uploads each day's **Summary figures only** (no Excel files, no
+  PC paths) to the private Supabase bucket: `<bucket>/parent-wise/index.json` and
+  `<bucket>/parent-wise/days/DD-MM-YYYY.json`. **Automatic:** the Windows scheduled task
+  **"MSJPL Parent Wise Sync"** (set up once with `install-parent-wise-sync-task.bat`) checks the
+  folder **every minute** with no window (`scripts\parent-wise-sync-task.vbs`). Only changed days
+  are sent; a day whose file is deleted disappears from the website too. Last check:
+  `logs\parent-wise-sync.log`; every upload: `logs\parent-wise-uploads.log`. Upload by hand:
+  `npm run sync:parent-wise -- --once`. Remove the task with
+  `schtasks /Delete /TN "MSJPL Parent Wise Sync" /F`.
+- **API:** `/api/inventory/parent-wise-dates`, `-report?date=DD-MM-YYYY`, `-unlock`, `-lock`. On
+  Vercel these share the inventory function (`api/inventory/[action].js`, as the plan's function
+  limit is reached); the inventory endpoints themselves are unchanged.
+- Code: `lib/parentWiseFile.js` (find + parse), `lib/parentWiseApi.js`, `vite-parent-wise-plugin.js`
+  (office server), `lib/parentWiseCloud.js` (website), `scripts/sync-parent-wise.mjs`,
+  `src/parentWise/`.
 
 ---
 

@@ -7,6 +7,7 @@ import {
   IconChevronDown, IconInbox,
   IconMenu, IconChevronLeft, IconGrid, IconUser, IconGem,
   IconLayers, IconTrendingUp, IconShieldCheck, IconCalendar, IconX, IconSearch, IconUsers, IconLogOut, IconPackage,
+  IconSitemap,
 } from "./icons.jsx";
 import { loadUiSession, saveUiSession } from "./sessionPersistence.js";
 import { useSession } from "./auth/session.js";
@@ -14,6 +15,7 @@ import FooterTrigger from "./analytics/FooterTrigger.jsx";
 import InventoryDashboard from "./inventory/InventoryDashboard.jsx";
 import AccStoreDashboard from "./accStore/AccStoreDashboard.jsx";
 import { ACC_REPORTS, ACC_NAV_KEYS, accReportByNav } from "./accStore/accStoreConfig.js";
+import ParentWiseDashboard from "./parentWise/ParentWiseDashboard.jsx";
 import { isDataDateBehind } from "./dataFreshness.js";
 
 const METALS = ["Gold","Silver","Platinum","Other"];
@@ -292,6 +294,9 @@ const NAV_SECTIONS = [
   { key: "partymix", label: "Party & Mix" },
   { key: INVENTORY_KEY, label: "Diamond & LGD Inventory", icon: IconGem },
 ];
+// Parent Wise (daily Parent Wise Inventory report, Summary sheet): its own page, below Store
+// Operation in the menu — only for the admin and users the admin gave access to.
+const PARENT_WISE_KEY = "parent-wise";
 
 // App.jsx also passes fileName and onRefresh; the sidebar that used them was removed.
 export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
@@ -426,10 +431,13 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
   const navSections = NAV_SECTIONS.filter((s) => s.key !== INVENTORY_KEY || canInventory);
   // ACC STORE REPORT: likewise only for the admin and users the admin gave access to.
   const canAcc = Boolean(session?.accStoreAccess);
+  // Parent Wise: likewise only for the admin and users the admin gave access to.
+  const canParentWise = Boolean(session?.parentWiseAccess);
   const [activeSection, setActiveSection] = useState(() => {
     const saved = savedUi.activeSection ?? "overview";
     if (saved === INVENTORY_KEY && !canInventory) return "overview";
     if (ACC_NAV_KEYS.includes(saved) && !canAcc) return "overview";
+    if (saved === PARENT_WISE_KEY && !canParentWise) return "overview";
     return saved;
   });
   const sectionRefs = { overview: useRef(null), casting: useRef(null), funnel: useRef(null), partymix: useRef(null) };
@@ -439,21 +447,25 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
   const [accDate, setAccDate] = useState(savedUi.accDate ?? null);
   const [accInfo, setAccInfo] = useState(null);
   const [accOpen, setAccOpen] = useState(() => ACC_NAV_KEYS.includes(savedUi.activeSection));
+  // Parent Wise: the picked report date (null = newest) and the shown one, for the header.
+  const [pwDate, setPwDate] = useState(savedUi.pwDate ?? null);
+  const [pwInfo, setPwInfo] = useState(null);
 
   // Persist filter/UI state on every change so a refresh restores it exactly.
   useEffect(() => {
-    saveUiSession({ customer, cat, metal, sidebarCollapsed, activeSection, accDate });
-  }, [customer, cat, metal, sidebarCollapsed, activeSection, accDate]);
+    saveUiSession({ customer, cat, metal, sidebarCollapsed, activeSection, accDate, pwDate });
+  }, [customer, cat, metal, sidebarCollapsed, activeSection, accDate, pwDate]);
 
   const onInventory = canInventory && activeSection === INVENTORY_KEY;
   const onAcc = canAcc && ACC_NAV_KEYS.includes(activeSection);
-  const onOwnPage = onInventory || onAcc; // the production sections aren't mounted on these pages
+  const onParentWise = canParentWise && activeSection === PARENT_WISE_KEY;
+  const onOwnPage = onInventory || onAcc || onParentWise; // the production sections aren't mounted on these pages
   // Section to scroll to once the production page has re-rendered (when coming back from another page).
   const pendingScrollRef = useRef(null);
 
   const goToSection = (key) => {
     setActiveSection(key);
-    if (key === INVENTORY_KEY || ACC_NAV_KEYS.includes(key)) {
+    if (key === INVENTORY_KEY || key === PARENT_WISE_KEY || ACC_NAV_KEYS.includes(key)) {
       window.scrollTo({ top: 0, behavior: "auto" });
       if (ACC_NAV_KEYS.includes(key)) setAccOpen(true);
     } else if (onOwnPage) {
@@ -546,6 +558,15 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
           })}
           </>)}
 
+          {/* Parent Wise (reads the daily Parent Wise Inventory report) — only with access */}
+          {canParentWise && (
+            <div className={`sidebar-navitem${activeSection === PARENT_WISE_KEY ? " active" : ""}`}
+              onClick={() => goToSection(PARENT_WISE_KEY)} title={sidebarCollapsed ? "Parent Wise" : undefined}>
+              <IconSitemap width={16} height={16} style={{ flex:"none" }} />
+              {!sidebarCollapsed && <span>Parent Wise</span>}
+            </div>
+          )}
+
           {/* Admin only: who can sign in, and who may open Diamond & LGD Inventory */}
           {session?.isAdmin && (<>
             {!sidebarCollapsed && <div className="sidebar-section-title">Admin</div>}
@@ -572,9 +593,13 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
               </button>
               <div style={{ minWidth:0, maxWidth:"100%" }}>
                 <h1 style={{ margin:0, fontFamily:"'Fraunces',serif", fontWeight:700, fontSize:"clamp(16px,4.5vw,21px)", color:C.text, letterSpacing:"-.01em", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
-                  {onInventory ? <>Diamond &amp; LGD Inventory WIP 1</> : onAcc ? <>Store Operation</> : <>Production &amp; Casting Dashboard</>}
+                  {onInventory ? <>Diamond &amp; LGD Inventory WIP 1</> : onAcc ? <>Store Operation</> : onParentWise ? <>Parent Wise Inventory</> : <>Production &amp; Casting Dashboard</>}
                 </h1>
-                {onAcc ? (
+                {onParentWise ? (
+                  <div style={{ fontSize:12, color:"var(--primary-dk)", fontWeight:700, marginTop:2, wordBreak:"break-word" }}>
+                    Parent Dept summary{pwInfo && <span style={{ fontWeight:600 }}> · Report date {pwInfo.long}</span>}
+                  </div>
+                ) : onAcc ? (
                   <div style={{ fontSize:12, color:"var(--primary-dk)", fontWeight:700, marginTop:2, wordBreak:"break-word" }}>
                     {(accReportByNav(activeSection) || ACC_REPORTS[0]).title}
                     {accInfo && <span style={{ fontWeight:600 }}> · Report date {accInfo.long}</span>}
@@ -624,6 +649,7 @@ export default function Dashboard({ rows: ROWS, meta, funnel, fileTime }) {
           {/* ---------- Diamond & LGD Inventory: its own page, independent of the production data ---------- */}
           {onInventory ? <InventoryDashboard onReport={setInvReport} />
             : onAcc ? <AccStoreDashboard nav={activeSection} onNav={goToSection} date={accDate} onDateChange={setAccDate} onInfo={setAccInfo} />
+            : onParentWise ? <ParentWiseDashboard date={pwDate} onDateChange={setPwDate} onInfo={setPwInfo} />
             : (<>
           {/* ---------- Filters ---------- */}
           <div className="card animate-in" style={{ padding:"14px clamp(12px,4vw,18px)", marginBottom:20, borderRadius:18, display:"flex", flexWrap:"wrap", alignItems:"center", gap:16 }}>

@@ -160,3 +160,13 @@ export const IconPhone = (p) => (
 export const IconArrowRight = (p) => (
   <svg {...base} {...p}><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></svg>
 );
+// Parent Wise: a parent with its departments (menu), metal bars, sort arrows.
+export const IconSitemap = (p) => (
+  <svg {...base} {...p}><rect x="9" y="2.5" width="6" height="5" rx="1.2" /><rect x="2.5" y="16.5" width="6" height="5" rx="1.2" /><rect x="15.5" y="16.5" width="6" height="5" rx="1.2" /><path d="M12 7.5V12" /><path d="M5.5 16.5V14a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v2.5" /></svg>
+);
+export const IconBars = (p) => (
+  <svg {...base} {...p}><path d="M5 20h14" /><path d="m6.5 16 1.6-5h7.8l1.6 5Z" /><path d="m9 9 1-3h4l1 3" /></svg>
+);
+export const IconSortUp = (p) => (
+  <svg {...base} {...p}><path d="m7 14 5-5 5 5" /></svg>
+);

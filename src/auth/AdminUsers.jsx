@@ -1,5 +1,5 @@
 // /admin — the admin adds dashboard users (ID + password), resets passwords and removes users,
-// decides per user who may open Diamond & LGD Inventory and ACC STORE REPORT (each with their own
+// decides per user who may open Diamond & LGD Inventory, ACC STORE REPORT and Parent Wise (each with their own
 // password for that section), and can give other users admin rights. Passwords are shown exactly once,
 // right after they are created or reset; the server
 // only keeps a hash.
@@ -24,6 +24,7 @@ const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { day:"2-d
 const SECTION_UI = {
   inventory: { name: "Diamond & LGD Inventory", short: "Inventory", page: "the Diamond & LGD Inventory page" },
   accStore: { name: "Store Operation", short: "Store Operation", page: "the Store Operation pages" },
+  parentWise: { name: "Parent Wise", short: "Parent Wise", page: "the Parent Wise page" },
 };
 
 export default function AdminUsers() {
@@ -131,7 +132,7 @@ export default function AdminUsers() {
   // Admin rights for a dashboard user (nobody can change their own — the server refuses that too).
   const setAdmin = async (username, makeAdmin) => {
     const question = makeAdmin
-      ? `Make "${username}" an admin?\n\nThey will be able to add and remove users, reset passwords, give or remove Diamond & LGD Inventory and Store Operation access, and make other users admins. They also open both sections without their passwords.`
+      ? `Make "${username}" an admin?\n\nThey will be able to add and remove users, reset passwords, give or remove Diamond & LGD Inventory, Store Operation and Parent Wise access, and make other users admins. They also open all three sections without their passwords.`
       : `Remove admin rights from "${username}"? They stay a normal dashboard user.`;
     if (!window.confirm(question)) return;
     setBusy(true);
@@ -243,7 +244,7 @@ export default function AdminUsers() {
             Main admin login (<b>{mainAdmin || "set on the server"}</b>) is set on the server and can't be changed here.
             Users with <b>admin rights</b> can manage users and access too.
             <br />
-            <b>Diamond &amp; LGD Inventory</b> and <b>Store Operation</b> are visible only to users given access below — each
+            <b>Diamond &amp; LGD Inventory</b>, <b>Store Operation</b> and <b>Parent Wise</b> are visible only to users given access below — each
             with their own password for that section, asked after their normal sign-in. Admins always have access.
           </div>
           {loadError && <div style={{ fontSize:12.5, color:"var(--danger-dk)", marginBottom:12 }}>{loadError}</div>}
@@ -259,7 +260,7 @@ export default function AdminUsers() {
               <div className="table-scroll">
                 <table style={{ fontSize:12.5 }}>
                   <thead><tr style={{ fontSize:10.5, textTransform:"uppercase", letterSpacing:".05em" }}>
-                    <th style={th}>ID</th><th style={th}>Added · password set</th><th style={th}>Diamond &amp; LGD Inventory access</th><th style={th}>Store Operation access</th><th style={th}>Admin rights</th><th style={{ ...th, textAlign:"right" }}>Login</th>
+                    <th style={th}>ID</th><th style={th}>Added · password set</th><th style={th}>Diamond &amp; LGD Inventory access</th><th style={th}>Store Operation access</th><th style={th}>Parent Wise access</th><th style={th}>Admin rights</th><th style={{ ...th, textAlign:"right" }}>Login</th>
                   </tr></thead>
                   <tbody>
                     {users.map((u) => (

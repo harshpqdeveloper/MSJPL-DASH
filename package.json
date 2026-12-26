@@ -12,6 +12,7 @@
     "sync": "node scripts/sync-excel.mjs",
     "sync:inventory": "node scripts/sync-inventory.mjs",
     "sync:acc-store": "node scripts/sync-acc-store.mjs",
+    "sync:parent-wise": "node scripts/sync-parent-wise.mjs",
     "db:migrate": "node scripts/migrate-analytics.mjs"
   },
   "dependencies": {

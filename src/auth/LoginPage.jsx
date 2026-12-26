@@ -76,7 +76,7 @@ export default function LoginPage({ onSuccess, title = "Sign In", note, error: o
         body: JSON.stringify({ username, password }),
       });
       const body = await res.json().catch(() => ({}));
-      if (res.ok) { onSuccess({ username: body.username, isAdmin: body.isAdmin, inventoryAccess: Boolean(body.inventoryAccess), accStoreAccess: Boolean(body.accStoreAccess) }); return; }
+      if (res.ok) { onSuccess({ username: body.username, isAdmin: body.isAdmin, inventoryAccess: Boolean(body.inventoryAccess), accStoreAccess: Boolean(body.accStoreAccess), parentWiseAccess: Boolean(body.parentWiseAccess) }); return; }
       setError(body.error || "Could not sign in.");
       failed = true;
     } catch {

@@ -13,7 +13,7 @@ export default function AuthGate({ children, adminOnly = false }) {
   useEffect(() => {
     fetch("/api/auth/session", { cache: "no-store" })
       .then((r) => r.json())
-      .then((j) => setSession(j.authenticated ? { username: j.username, isAdmin: j.isAdmin, inventoryAccess: Boolean(j.inventoryAccess), accStoreAccess: Boolean(j.accStoreAccess) } : null))
+      .then((j) => setSession(j.authenticated ? { username: j.username, isAdmin: j.isAdmin, inventoryAccess: Boolean(j.inventoryAccess), accStoreAccess: Boolean(j.accStoreAccess), parentWiseAccess: Boolean(j.parentWiseAccess) } : null))
       .catch(() => setSession(null));
   }, []);
 

@@ -5,6 +5,7 @@ import { analyticsApiPlugin } from "./vite-analytics-plugin.js";
 import { authApiPlugin } from "./vite-auth-plugin.js";
 import { inventoryReportPlugin } from "./vite-inventory-plugin.js";
 import { accStoreReportPlugin } from "./vite-acc-store-plugin.js";
+import { parentWiseReportPlugin } from "./vite-parent-wise-plugin.js";
 
 // base: "./" lets the built app be served from any folder/path.
 // host: true exposes the dev & preview servers on the local network (0.0.0.0).
@@ -16,7 +17,7 @@ export default defineConfig(({ mode }) => {
   Object.assign(process.env, loadEnv(mode, process.cwd(), ""));
 
   return {
-    plugins: [react(), excelFolderPlugin(), analyticsApiPlugin(), authApiPlugin(), inventoryReportPlugin(), accStoreReportPlugin()],
+    plugins: [react(), excelFolderPlugin(), analyticsApiPlugin(), authApiPlugin(), inventoryReportPlugin(), accStoreReportPlugin(), parentWiseReportPlugin()],
     base: "./",
     // excel/ and ACC STORE REPORT/ are read directly by their plugins on each request, not via
     // HMR, so they don't need to be watched. Watching them is actively harmful: Excel drops
