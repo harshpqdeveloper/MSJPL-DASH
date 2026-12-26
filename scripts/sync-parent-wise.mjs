@@ -5,7 +5,7 @@
 // Excel files, not the other sheets — to the private Supabase bucket (layout in lib/parentWiseCloud.js).
 // Only days whose figures changed are uploaded; a day whose file was removed is removed from the
 // website too. A file still being written (saved < 30 s ago) or that can't be read is left for the
-// next run, and the website keeps what it has.
+// next run, and the website keeps what it has (also a day whose report is being re-saved).
 //
 //   npm run sync:parent-wise            keep running; checks every minute
 //   npm run sync:parent-wise -- --once  check and upload once, then exit
@@ -88,8 +88,20 @@ async function syncOnce() {
       history.push(line);
     }
 
+    // A day whose file is being saved again right now keeps its website copy until the new save
+    // settles (next run), so the website never drops today's report for a minute during a re-save.
+    const listedDates = new Set(list.dates.map((d) => d.date));
+    const keptWhileSaving = [];
+    for (const date of list.pendingDates || []) {
+      const prev = cloud.days && cloud.days[date];
+      if (prev && !listedDates.has(date)) { days[date] = prev; keptWhileSaving.push(date); }
+    }
+    if (keptWhileSaving.length) console.log(stamp(), `kept on the website while being re-saved: ${keptWhileSaving.join(", ")}`);
+
     // The website lists only the days it actually has, newest first.
-    const shown = list.dates.filter((d) => days[d.date]).map(({ date, key, label, long }) => ({ date, key, label, long }));
+    const shownDays = [...list.dates.filter((d) => days[d.date]), ...(cloud.dates || []).filter((d) => keptWhileSaving.includes(d.date))]
+      .sort((a, b) => b.key - a.key);
+    const shown = shownDays.map(({ date, key, label, long }) => ({ date, key, label, long }));
     if (!shown.length) { console.log(stamp(), "no Parent Wise report ready to upload yet."); return true; }
     const latest = shown[0].date;
     const removed = Object.keys(cloud.days || {}).filter((date) => !days[date]);

@@ -209,14 +209,19 @@ held by the top parents, a profile of one parent across every column, and the fu
   `lib/sectionLock.js`).
 - **Where the files are:** `\\192.168.2.20\Automation\Auto_Report\Inventory_Parent_Wise` (the office
   PC's `V:\Auto_Report\Inventory_Parent_Wise`), one file per day named like
-  `InventoryParentwise26 Dec 2026.xlsx`; files in one level of sub-folders count too. Change the
+  `InventoryParentwise26 Dec 2026.xlsx` (also accepted: `… 26 December 2026`, `… 26-12-2026`,
+  `… 26.12.2026`, `… (1)`); files in one level of sub-folders count too. Change the
   folder with `parentWiseFolder` in `jemmy.config.json` or the `PARENT_WISE_FOLDER` env var.
 - **Which day:** the date in the **file name** decides (if two files have the same date, the newest
   saved one wins). The newest readable day is shown by default; the **Report date** picker opens
   older days and everything on the page follows it. A file that is empty or was saved less than
   30 seconds ago is treated as still being copied and waits for the next check
-  (`PARENT_WISE_SETTLE_MS`); a file that can't be read is listed as "(couldn't read)" and skipped.
-  The page re-checks every minute, so a new day appears by itself; **Refresh** checks at once.
+  (`PARENT_WISE_SETTLE_MS`); a file that can't be read (e.g. half-copied) is listed as "(couldn't
+  read)" and skipped until it reads correctly. When a day's report is **saved again** (it happens
+  later in the morning), that day keeps showing its previous copy, on the office server and on the
+  website, until the new save settles; it never disappears in between.
+  The page re-checks every minute and at once when you come back to its tab, so a new day appears
+  by itself; **Refresh** checks at once.
 - **Columns follow the file:** the Summary header row is found by its *Parent Dept* column, so a day
   without *Sum of Dia Wt* / *Sum of LGD Wt* simply shows fewer cards and columns (the page says
   which are missing). Totals are the sheet's own **Grand Total** row, cross-checked against the
@@ -226,8 +231,12 @@ held by the top parents, a profile of one parent across every column, and the fu
   PC paths) to the private Supabase bucket: `<bucket>/parent-wise/index.json` and
   `<bucket>/parent-wise/days/DD-MM-YYYY.json`. **Automatic:** the Windows scheduled task
   **"MSJPL Parent Wise Sync"** (set up once with `install-parent-wise-sync-task.bat`) checks the
-  folder **every minute** with no window (`scripts\parent-wise-sync-task.vbs`). Only changed days
-  are sent; a day whose file is deleted disappears from the website too. Last check:
+  folder **every minute** with no window (`scripts\parent-wise-sync-task.vbs`); a run that hangs
+  stops itself after 2 minutes (Windows ends it after 10 at the latest), so the checks never stay
+  blocked, and a check missed while the PC was off starts as soon as it can. Only changed days
+  are sent; if the report folder can't be reached, the website keeps what it has. A day whose file
+  is deleted disappears from the website too. The task runs while this Windows user is signed in
+  (also when the PC is locked). Last check:
   `logs\parent-wise-sync.log`; every upload: `logs\parent-wise-uploads.log`. Upload by hand:
   `npm run sync:parent-wise -- --once`. Remove the task with
   `schtasks /Delete /TN "MSJPL Parent Wise Sync" /F`.

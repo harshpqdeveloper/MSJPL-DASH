@@ -94,6 +94,21 @@ export function useParentWise({ date, onDateChange }) {
     return () => clearInterval(t);
   }, [effectiveDate, loadReport]);
 
+  // Coming back to the tab (browsers slow down timers in background tabs) checks for a new report
+  // at once instead of waiting for the next minute; at most every 15 s.
+  const lastWake = useRef(0);
+  useEffect(() => {
+    const wake = () => {
+      if (document.visibilityState !== "visible" || Date.now() - lastWake.current < 15_000) return;
+      lastWake.current = Date.now();
+      loadDates();
+      if (effectiveDate) loadReport(effectiveDate);
+    };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("focus", wake);
+    return () => { document.removeEventListener("visibilitychange", wake); window.removeEventListener("focus", wake); };
+  }, [loadDates, loadReport, effectiveDate]);
+
   const refresh = useCallback(async () => {
     setRefreshing(true);
     try {
